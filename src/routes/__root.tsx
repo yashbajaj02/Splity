@@ -12,8 +12,6 @@ import type { ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { AuthProvider } from "../hooks/use-auth";
 import { Toaster } from "../components/ui/sonner";
-import { OfflineSyncProvider } from "../hooks/use-offline-sync";
-import { OfflineBanner } from "../components/OfflineBanner";
 
 function NotFoundComponent() {
   return (
@@ -174,11 +172,8 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <OfflineSyncProvider>
-          <OfflineBanner />
-          <Outlet />
-          <Toaster position="top-center" richColors />
-        </OfflineSyncProvider>
+        <Outlet />
+        <Toaster position="top-center" richColors />
       </AuthProvider>
     </QueryClientProvider>
   );
