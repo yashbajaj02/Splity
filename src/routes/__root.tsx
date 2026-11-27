@@ -12,6 +12,8 @@ import type { ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { AuthProvider } from "../hooks/use-auth";
 import { Toaster } from "../components/ui/sonner";
+import { OfflineSyncProvider } from "../hooks/use-offline-sync";
+import { OfflineBanner } from "../components/OfflineBanner";
 
 function NotFoundComponent() {
   return (
@@ -22,7 +24,7 @@ function NotFoundComponent() {
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <div className="mt-6">
+        <div className="mt-6v">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
@@ -141,7 +143,22 @@ function RootShell({ children }: { children: ReactNode }) {
                 navigator.serviceWorker.getRegistrations().then(r=>r.forEach(reg=>reg.unregister()));
                 if('caches' in window){caches.keys().then(k=>k.forEach(name=>caches.delete(name)));}
               } else {
-                window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+                window.addEventListener('load',()=>{
+                  navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>{
+                    reg.update();
+                    reg.addEventListener('updatefound',()=>{
+                      const nw=reg.installing;
+                      if(nw){
+                        nw.addEventListener('statechange',()=>{
+                          if(nw.state==='installed'&&navigator.serviceWorker.controller){
+                            console.log('[SW] New version detected, reloading to apply updates...');
+                            window.location.reload();
+                          }
+                        });
+                      }
+                    });
+                  }).catch(()=>{});
+                });
               }
             }`,
           }}
@@ -157,8 +174,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
-        <Toaster position="top-center" richColors />
+        <OfflineSyncProvider>
+          <OfflineBanner />
+          <Outlet />
+          <Toaster position="top-center" richColors />
+        </OfflineSyncProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

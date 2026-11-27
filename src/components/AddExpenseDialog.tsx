@@ -5,9 +5,11 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Loader2,
   Plus,
   Trash2,
+  WifiOff,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +25,7 @@ import type { Expense, ExpenseSplit } from "@/lib/app-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useOfflineSync } from "@/hooks/use-offline-sync";
 import {
   Dialog,
   DialogContent,
@@ -93,6 +96,7 @@ export function AddExpenseDialog({
   const [selectedGroupId, setSelectedGroupId] = useState(fixedGroupId ?? groups?.[0]?.id ?? "");
   const [items, setItems] = useState<ExpenseItem[]>([]);
   const queryClient = useQueryClient();
+  const { isOnline } = useOfflineSync();
 
   const activeGroupId = fixedGroupId ?? initialExpense?.group_id ?? selectedGroupId;
   const needsGroupPicker = !!groups && !fixedGroupId && mode !== "edit";
@@ -358,13 +362,22 @@ export function AddExpenseDialog({
       }
     },
     onSuccess: () => {
+      const isOffline = !isOnline;
       const msg =
         mode === "edit"
           ? "Expense updated!"
-          : items.length > 1
-            ? `${items.length} expenses added!`
-            : "Expense added!";
-      toast.success(msg);
+          : isOffline
+            ? items.length > 1
+              ? `${items.length} expenses saved offline · will sync when back online`
+              : "Expense saved offline · will sync when back online"
+            : items.length > 1
+              ? `${items.length} expenses added!`
+              : "Expense added!";
+      if (isOffline) {
+        toast.warning(msg, { duration: 5000 });
+      } else {
+        toast.success(msg);
+      }
       queryClient.invalidateQueries({
         queryKey: ["group-expenses", activeGroupId],
       });
@@ -881,17 +894,33 @@ export function AddExpenseDialog({
           )}
 
           <DialogFooter className="pt-1">
+            {!isOnline && (
+              <div className="flex items-center gap-1.5 text-amber-600 text-xs font-medium mb-1.5">
+                <WifiOff className="h-3.5 w-3.5 shrink-0" />
+                <span>Offline — expense will sync when back online</span>
+              </div>
+            )}
             <Button
               type="submit"
               disabled={mutation.isPending || isLoadingMembers || members.length === 0}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 sm:h-11 rounded-xl text-sm transition-all shadow-xs cursor-pointer"
+              className={`w-full text-white font-bold h-10 sm:h-11 rounded-xl text-sm transition-all shadow-xs cursor-pointer ${
+                isOnline
+                  ? "bg-emerald-600 hover:bg-emerald-700"
+                  : "bg-amber-600 hover:bg-amber-700"
+              }`}
             >
-              {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {mutation.isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : !isOnline ? (
+                <Clock className="mr-2 h-4 w-4" />
+              ) : null}
               {mode === "edit"
                 ? "Save Changes"
                 : items.length > 1
                   ? `Add ${items.length} expenses (₹${grandTotal.toFixed(2)})`
-                  : "Add expense"}
+                  : isOnline
+                    ? "Add expense"
+                    : "Save offline"}
             </Button>
           </DialogFooter>
         </form>

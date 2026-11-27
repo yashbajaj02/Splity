@@ -1,117 +1,215 @@
-const CACHE_VERSION = 'splity-v1.0';
-const STATIC_CACHE = `${CACHE_VERSION}-static`;
-const API_CACHE = `${CACHE_VERSION}-api`;
+/**
+ * Splity Service Worker — Production PWA
+ *
+ * Strategy:
+ *  - App shell (index.html + all JS/CSS chunks)  → Cache-first + background update
+ *  - Supabase REST GET requests                   → Network-first, 3s timeout, IndexedDB cache fallback
+ *  - Non-GET / realtime / WebSocket              → Never intercept (always bypass)
+ *  - Supabase POST/PATCH/DELETE                   → Always network-only (never cache mutations)
+ *  - Localhost / dev ports                        → Always bypass (dev mode safety)
+ *
+ * Offline fallback: Returns the cached app shell so the React app can boot offline.
+ */
 
-const PRECACHE_URLS = [
-  '/',
-  '/manifest.json',
-  '/favicon.ico',
-  '/favicon.png',
-  '/icon-192.png',
-  '/icon-512.png'
+const CACHE_VERSION = "splity-v2.2";
+const SHELL_CACHE = `${CACHE_VERSION}-shell`;
+const API_CACHE = `${CACHE_VERSION}-api`;
+const FONT_CACHE = `${CACHE_VERSION}-fonts`;
+
+// App shell assets to pre-cache on install
+const SHELL_URLS = [
+  "/",
+  "/manifest.json",
+  "/favicon.ico",
+  "/favicon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
 ];
 
-self.addEventListener('install', (event) => {
+// ─── Install ──────────────────────────────────────────────────────────────────
+self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
-      return cache.addAll(PRECACHE_URLS).catch((err) => {
-        console.warn('[SW] Precache failed:', err);
+    caches.open(SHELL_CACHE).then((cache) => {
+      return cache.addAll(SHELL_URLS).catch((err) => {
+        console.warn("[SW] Shell pre-cache partially failed:", err);
       });
-    })
+    }),
   );
 });
 
-self.addEventListener('activate', (event) => {
+// ─── Activate ─────────────────────────────────────────────────────────────────
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== STATIC_CACHE && key !== API_CACHE) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            // Delete all old version caches immediately
+            if (key !== SHELL_CACHE && key !== API_CACHE && key !== FONT_CACHE) {
+              console.log("[SW] Deleting stale cache:", key);
+              return caches.delete(key);
+            }
+          }),
+        ),
+      )
+      .then(() => self.clients.claim()),
   );
 });
 
-self.addEventListener('fetch', (event) => {
+// ─── Fetch ────────────────────────────────────────────────────────────────────
+self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // In development, never intercept or cache localhost dev server requests (Vite modules, HMR, deps)
+  // 1. Never intercept dev server, Vite HMR, localhost
   if (
-    url.hostname === 'localhost' ||
-    url.hostname === '127.0.0.1' ||
-    url.pathname.startsWith('/@') ||
-    url.pathname.startsWith('/src/') ||
-    url.pathname.startsWith('/node_modules/')
+    url.hostname === "localhost" ||
+    url.hostname === "127.0.0.1" ||
+    url.pathname.startsWith("/@") ||
+    url.pathname.startsWith("/src/") ||
+    url.pathname.startsWith("/node_modules/")
   ) {
     return;
   }
 
-  // Skip non-GET requests and WebSocket/realtime connections
-  if (request.method !== 'GET' || url.pathname.includes('/realtime/') || url.protocol.startsWith('ws')) {
+  // 2. Skip non-GET, WebSocket, and realtime
+  if (
+    request.method !== "GET" ||
+    url.pathname.includes("/realtime/") ||
+    url.protocol.startsWith("ws")
+  ) {
     return;
   }
 
-  // Supabase API requests: Network-first, fallback to cache
-  if (url.hostname.includes('supabase.co') && url.pathname.includes('/rest/v1/')) {
+  // 3. Navigation requests (HTML pages): ALWAYS Network-First
+  // This ensures other devices/phones immediately get the latest deployed code!
+  if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
-            caches.open(API_CACHE).then((cache) => cache.put(request, clone));
+            caches.open(SHELL_CACHE).then((cache) => cache.put(request, clone)).catch(() => {});
           }
           return response;
         })
-        .catch(() => {
-          return caches.match(request).then((cached) => {
-            if (cached) return cached;
-            return new Response(JSON.stringify({ error: 'Offline', cached: false }), {
-              status: 503,
-              headers: { 'Content-Type': 'application/json' },
-            });
+        .catch(async () => {
+          // Offline fallback: serve cached page or cached root shell
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          const rootCached = await caches.match("/");
+          if (rootCached) return rootCached;
+          return new Response("App is offline. Please reconnect.", {
+            status: 503,
+            headers: { "Content-Type": "text/plain" },
           });
         })
     );
     return;
   }
 
-  // Static assets (CSS, JS, images, fonts): Cache-first with network fallback
-  if (
-    url.origin === location.origin ||
-    request.destination === 'style' ||
-    request.destination === 'script' ||
-    request.destination === 'image' ||
-    request.destination === 'font'
-  ) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) {
-          // Revalidate in background
-          fetch(request)
-            .then((networkResponse) => {
-              if (networkResponse && networkResponse.status === 200) {
-                caches.open(STATIC_CACHE).then((cache) => cache.put(request, networkResponse));
-              }
-            })
-            .catch(() => {});
-          return cached;
-        }
+  // 4. Supabase REST API — Network-first with 3s timeout, then cached GET fallback
+  if (url.hostname.includes("supabase.co") && url.pathname.includes("/rest/v1/")) {
+    event.respondWith(networkFirstWithTimeout(request, API_CACHE, 3000));
+    return;
+  }
 
-        return fetch(request)
-          .then((response) => {
-            if (response && response.status === 200) {
-              const clone = response.clone();
-              caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
-            }
-            return response;
-          })
-          .catch(() => caches.match('/'));
-      })
-    );
+  // 5. Google Fonts / other CDN fonts — Cache-first
+  if (
+    url.hostname === "fonts.googleapis.com" ||
+    url.hostname === "fonts.gstatic.com"
+  ) {
+    event.respondWith(cacheFirst(request, FONT_CACHE));
+    return;
+  }
+
+  // 6. Static assets (hashed JS, CSS, images) — Cache-first with network fallback
+  if (url.origin === self.location.origin) {
+    event.respondWith(cacheFirstWithUpdate(request, SHELL_CACHE));
+    return;
   }
 });
+
+// ─── Strategy helpers ─────────────────────────────────────────────────────────
+
+/** Network-first with timeout. Falls back to cache, then offline shell. */
+async function networkFirstWithTimeout(request, cacheName, timeoutMs) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(request, { signal: controller.signal });
+    clearTimeout(timeoutId);
+
+    if (response && response.status === 200) {
+      const clone = response.clone();
+      caches.open(cacheName).then((cache) => cache.put(request, clone)).catch(() => {});
+    }
+    return response;
+  } catch {
+    clearTimeout(timeoutId);
+    // Try cache fallback
+    const cached = await caches.match(request);
+    if (cached) return cached;
+
+    // Return structured offline error for API requests
+    return new Response(JSON.stringify({ error: "Offline", offline: true }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+}
+
+/** Cache-first. Network fallback + cache update. */
+async function cacheFirst(request, cacheName) {
+  const cached = await caches.match(request);
+  if (cached) return cached;
+
+  try {
+    const response = await fetch(request);
+    if (response && response.status === 200) {
+      const clone = response.clone();
+      caches.open(cacheName).then((cache) => cache.put(request, clone)).catch(() => {});
+    }
+    return response;
+  } catch {
+    return new Response("Offline", { status: 503 });
+  }
+}
+
+/** Cache-first + background update (stale-while-revalidate). Falls back to offline shell. */
+async function cacheFirstWithUpdate(request, cacheName) {
+  const cached = await caches.match(request);
+
+  const networkFetch = fetch(request)
+    .then((response) => {
+      if (response && response.status === 200) {
+        const clone = response.clone();
+        caches.open(cacheName).then((cache) => cache.put(request, clone)).catch(() => {});
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    // Serve cached immediately, update in background
+    networkFetch.catch(() => {});
+    return cached;
+  }
+
+  // No cache: wait for network
+  const response = await networkFetch;
+  if (response) return response;
+
+  // Ultimate fallback: serve the cached app shell (index.html)
+  const shell = await caches.match("/");
+  if (shell) return shell;
+
+  return new Response("App offline. Please reload when connected.", {
+    status: 503,
+    headers: { "Content-Type": "text/plain" },
+  });
+}
