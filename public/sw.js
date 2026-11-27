@@ -40,6 +40,17 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
+  // In development, never intercept or cache localhost dev server requests (Vite modules, HMR, deps)
+  if (
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
+
   // Skip non-GET requests and WebSocket/realtime connections
   if (request.method !== 'GET' || url.pathname.includes('/realtime/') || url.protocol.startsWith('ws')) {
     return;

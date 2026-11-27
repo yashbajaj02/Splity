@@ -136,7 +136,14 @@ function RootShell({ children }: { children: ReactNode }) {
         <Scripts />
         <script
           dangerouslySetInnerHTML={{
-            __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}`,
+            __html: `if('serviceWorker' in navigator){
+              if(window.location.hostname==='localhost'||window.location.hostname==='127.0.0.1'){
+                navigator.serviceWorker.getRegistrations().then(r=>r.forEach(reg=>reg.unregister()));
+                if('caches' in window){caches.keys().then(k=>k.forEach(name=>caches.delete(name)));}
+              } else {
+                window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+              }
+            }`,
           }}
         />
       </body>
