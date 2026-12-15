@@ -72,3 +72,9 @@ Configure the required Supabase environment variables from `.env.example` before
 Distributed under the MIT License.
 
 Made with ❤️ by **Yash Bajaj**
+
+## 📱 Mobile preview
+
+Open the live responsive app: [splitypay.vercel.app](https://splitypay.vercel.app/)
+
+The authenticated dashboard is designed for mobile use with bottom navigation, group cards, balance summaries, and expense actions.
