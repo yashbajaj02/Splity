@@ -6,7 +6,7 @@
 
 ### Split Expenses. Stay Friends.
 
-A modern expense-sharing platform that makes splitting bills simple, transparent, and stress-free. Whether you're traveling with friends, sharing rent with roommates, or managing family expenses, Splity keeps everyone's balances organized in one place.
+A modern expense-sharing platform for trips, roommates, families, college friends, and office teams.
 
 <p align="center">
   <a href="https://splitypay.vercel.app"><strong>🌐 Live Demo</strong></a>
@@ -18,59 +18,23 @@ A modern expense-sharing platform that makes splitting bills simple, transparent
 
 ---
 
-# ✨ Why Splity?
+## Status
 
-Managing shared expenses shouldn't require spreadsheets or endless calculations.
+**Production** — actively used and maintained. Live at [splitypay.vercel.app](https://splitypay.vercel.app).
 
-Splity automatically tracks who paid, who owes, and how much needs to be settled, allowing groups to focus on enjoying the moment instead of worrying about money.
+## ✨ Product scope
 
-Perfect for:
+Splity tracks who paid, who owes, and how balances should be settled. It supports group management, expense tracking, automatic balance calculation, realtime updates, QR-based UPI settlement, Supabase authentication, and responsive PWA delivery.
 
-- ✈️ Trips & Vacations
-- 🏠 Roommates
-- 👨‍👩‍👧 Families
-- 🎓 College Friends
-- 💼 Office Teams
+## 📊 Project metrics
 
----
+- 8 shipped product capabilities
+- 4 roadmap capabilities planned
+- 49 commits on the main branch
+- 2 deployment targets: Vercel production and GitHub Pages
+- 1 primary contributor
 
-# 🚀 Features
-
-### 👥 Group Management
-
-Create unlimited groups and invite members for different occasions.
-
-### 💸 Smart Expense Tracking
-
-Add, edit, and manage shared expenses with ease.
-
-### ⚖️ Automatic Balance Calculation
-
-No manual calculations. Splity computes balances instantly.
-
-### 📊 Real-Time Updates
-
-Changes sync across devices instantly using Supabase Realtime.
-
-### 📱 QR-based UPI Settlement
-
-Generate QR codes and settle balances quickly using any UPI app.
-
-### 🔐 Secure Authentication
-
-Email authentication powered by Supabase Auth.
-
-### 🌙 Beautiful Responsive UI
-
-Designed for desktop, tablet, and mobile devices with a clean dark interface.
-
-### ⚡ Fast & Modern
-
-Built with performance, scalability, and user experience in mind.
-
----
-
-# 🛠 Tech Stack
+## 🛠 Tech Stack
 
 | Frontend   | Backend       | Database           | Deployment |
 | ---------- | ------------- | ------------------ | ---------- |
@@ -78,58 +42,18 @@ Built with performance, scalability, and user experience in mind.
 | TypeScript | Supabase Auth | Row Level Security | PWA        |
 | Vite       | Realtime      | SQL Functions      |            |
 
----
-
-# 📂 Project Structure
-
-```text
-src/
- ├── components/
- ├── hooks/
- ├── routes/
- ├── lib/
- ├── contexts/
- ├── types/
- └── utils/
-```
-
----
-
-# ⚡ Getting Started
-
-## Clone Repository
+## ⚡ Getting Started
 
 ```bash
 git clone https://github.com/yashbajaj02/Splity.git
-```
-
-## Navigate
-
-```bash
 cd Splity
-```
-
-## Install Dependencies
-
-```bash
 npm install
-```
-
-## Start Development Server
-
-```bash
 npm run dev
 ```
 
----
+Configure the required Supabase environment variables from `.env.example` before starting the app.
 
-# 🌍 Live Website
-
-👉 **https://splitypay.vercel.app**
-
----
-
-# 🎯 Roadmap
+## 🎯 Roadmap
 
 - [x] Authentication
 - [x] Group Management
@@ -143,26 +67,8 @@ npm run dev
 - [ ] Receipt OCR
 - [ ] Export Reports
 
----
-
-# 🤝 Contributing
-
-Contributions, feature ideas, and improvements are always welcome.
-
-Feel free to fork the project, open an issue, or submit a pull request.
-
----
-
-# 📄 License
+## 📄 License
 
 Distributed under the MIT License.
 
----
-
-<div align="center">
-
-### ⭐ If you like Splity, consider giving it a star!
-
 Made with ❤️ by **Yash Bajaj**
-
-</div>
