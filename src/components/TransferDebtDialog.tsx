@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ArrowRightLeft, Loader2 } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, HelpCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createDebtTransfer } from "@/lib/api";
 import type { PairwiseDebt, Profile } from "@/lib/app-types";
 import { cn, getCleanErrorMessage } from "@/lib/utils";
+import { AutoSettleExampleCard } from "@/components/AutoSettleTour";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +49,7 @@ export function TransferDebtDialog({
   const [selectedDebtorId, setSelectedDebtorId] = useState<string>("");
   const [amountInput, setAmountInput] = useState<string>("");
   const [note, setNote] = useState<string>("");
+  const [showHelp, setShowHelp] = useState(false);
 
   const getName = (id: string) => {
     const p = profileMap.get(id);
@@ -77,6 +79,7 @@ export function TransferDebtDialog({
       setAmountInput("");
     }
     setNote("");
+    setShowHelp(false);
   }, [open, owedToCreditor, eligibleDebtors]);
 
   const handleSelectDebtor = (debt: PairwiseDebt) => {
@@ -137,20 +140,42 @@ export function TransferDebtDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden border-slate-100 shadow-2xl bg-white">
         <DialogHeader className="px-6 py-4 border-b border-slate-100 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-              <ArrowRightLeft className="w-4 h-4 stroke-[2.2]" />
+          <div className="flex items-center justify-between gap-2 pr-6">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <ArrowRightLeft className="w-4 h-4 stroke-[2.2]" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="font-display font-bold text-base text-slate-900">
+                  Transfer Debt
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 mt-0.5">
+                  You owe <span className="font-semibold text-rose-600">₹{owedToCreditor.toFixed(2)}</span> to{" "}
+                  <span className="font-semibold text-slate-700">{creditorName}</span>
+                </DialogDescription>
+              </div>
             </div>
-            <div>
-              <DialogTitle className="font-display font-bold text-base text-slate-900">
-                Transfer Debt
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 mt-0.5">
-                You owe <span className="font-semibold text-rose-600">₹{owedToCreditor.toFixed(2)}</span> to{" "}
-                <span className="font-semibold text-slate-700">{creditorName}</span>
-              </DialogDescription>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowHelp((prev) => !prev)}
+              aria-label="How debt transfer works"
+              title="How it works?"
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors shrink-0",
+                showHelp
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+                  : "bg-slate-50 border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-200",
+              )}
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">How it works?</span>
+            </button>
           </div>
+          {showHelp && (
+            <div className="mt-3 text-left">
+              <AutoSettleExampleCard />
+            </div>
+          )}
         </DialogHeader>
 
         <div className="p-6 space-y-4">

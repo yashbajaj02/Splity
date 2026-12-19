@@ -74,6 +74,7 @@ import { ExpenseBreakdownSheet } from "@/components/ExpenseBreakdownSheet";
 import { ExpenseDetailsSheet } from "@/components/ExpenseDetailsSheet";
 import { GroupChatPage } from "@/components/GroupChatPage";
 import { TransferDebtDialog } from "@/components/TransferDebtDialog";
+import { AutoSettleTour } from "@/components/AutoSettleTour";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -569,6 +570,7 @@ function GroupDetail() {
             <PopoverTrigger asChild>
               <button
                 type="button"
+                data-tour="group-more-menu"
                 className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 active:scale-90 transition-all"
                 aria-label="More options"
               >
@@ -822,6 +824,7 @@ function GroupDetail() {
           <PopoverTrigger asChild>
             <button
               type="button"
+              data-tour="group-settle-up"
               className="h-11 rounded-2xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all duration-150 active:scale-[0.98] hover:scale-[1.02] hover:shadow-sm select-none"
             >
               <HandCoins className="w-4 h-4 text-emerald-600 stroke-[2.2]" />
@@ -1205,6 +1208,24 @@ function GroupDetail() {
         requestedUserIds={requestedUserIds}
         onAddFriend={(friendId) => addFriendMutation.mutate(friendId)}
         isAddingFriend={addFriendMutation.isPending ? (addFriendMutation.variables as string) : null}
+      />
+      {/* ── One-time Auto Settle Feature Walkthrough ── */}
+      <AutoSettleTour
+        userId={userId}
+        isAdmin={isAdmin}
+        allowDebtTransfer={!!group.allow_debt_transfer}
+        suspended={
+          addExpenseOpen ||
+          inviteModalOpen ||
+          moreMenuOpen ||
+          settlePopoverOpen ||
+          memberBalancesOpen ||
+          chatOpen ||
+          membersListOpen ||
+          editNameOpen ||
+          rangePopoverOpen ||
+          avatarMenuOpen
+        }
       />
     </div>
   );
