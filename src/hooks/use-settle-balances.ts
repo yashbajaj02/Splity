@@ -5,10 +5,11 @@ import {
   getMyGroups,
   getGroupMembers,
   getGroupExpenses,
+  getGroupDebtTransfers,
   getSplitsForGroup,
   getProfilesByIds,
 } from "@/lib/api";
-import type { Expense, ExpenseSplit, Group, Profile } from "@/lib/app-types";
+import type { DebtTransfer, Expense, ExpenseSplit, Group, Profile } from "@/lib/app-types";
 import { computePairwiseDebts } from "@/lib/debt";
 
 export interface Balance {
@@ -34,10 +35,11 @@ export function useSettleBalances(userId: string, preloadedGroups?: Group[]) {
         return emptyResult;
       }
 
-      // Parallelize fetching expenses, splits, and members for all groups concurrently
-      const [expenseArrays, splitsArrays, memberArrays] = await Promise.all([
+      // Parallelize fetching expenses, splits, debt transfers, and members for all groups concurrently
+      const [expenseArrays, splitsArrays, transferArrays, memberArrays] = await Promise.all([
         Promise.all(groups.map((g) => getGroupExpenses(g.id))),
         Promise.all(groups.map((g) => getSplitsForGroup(g.id))),
+        Promise.all(groups.map((g) => getGroupDebtTransfers(g.id))),
         Promise.all(
           groups.map(async (group) => ({
             group,
@@ -48,13 +50,14 @@ export function useSettleBalances(userId: string, preloadedGroups?: Group[]) {
 
       const allExpenses: Expense[] = expenseArrays.flat();
       const splits = splitsArrays.flat();
+      const allDebtTransfers: DebtTransfer[] = transferArrays.flat();
 
       const splitsByExpense: Record<string, ExpenseSplit[]> = {};
       for (const s of splits) {
         (splitsByExpense[s.expense_id] ??= []).push(s);
       }
 
-      const pairwiseDebts = computePairwiseDebts(allExpenses, splitsByExpense);
+      const pairwiseDebts = computePairwiseDebts(allExpenses, splitsByExpense, allDebtTransfers);
 
       const iOwe = pairwiseDebts
         .filter((d) => d.from === userId)

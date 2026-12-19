@@ -4,7 +4,8 @@ export type NotificationType =
   | "settlement_request"
   | "settlement_confirmed"
   | "expense_added"
-  | "friend_request";
+  | "friend_request"
+  | "debt_transfer";
 export type NotificationStatus = "pending" | "accepted" | "declined" | "read";
 
 export type FriendRequestStatus = "none" | "pending_sent" | "pending_received" | "friends";
@@ -55,7 +56,19 @@ export interface Group {
   name: string;
   description: string | null;
   avatar_url?: string | null;
+  allow_debt_transfer?: boolean;
   created_by: string;
+  created_at: string;
+}
+
+export interface DebtTransfer {
+  id: string;
+  group_id: string;
+  middle_user_id: string;
+  creditor_id: string;
+  new_debtor_id: string;
+  amount: number;
+  note?: string | null;
   created_at: string;
 }
 

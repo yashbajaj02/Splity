@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import type {
   AppNotification,
+  DebtTransfer,
   Expense,
   ExpenseSplit,
   Friend,
@@ -199,6 +200,17 @@ export async function updateGroupAvatar(groupId: string, avatar_url: string | nu
 
 export async function updateGroupName(groupId: string, name: string): Promise<void> {
   const { error } = await supabase.from("groups").update({ name }).eq("id", groupId);
+  if (error) throw error;
+}
+
+export async function updateGroupDebtTransferSetting(
+  groupId: string,
+  allowDebtTransfer: boolean,
+): Promise<void> {
+  const { error } = await supabase
+    .from("groups")
+    .update({ allow_debt_transfer: allowDebtTransfer })
+    .eq("id", groupId);
   if (error) throw error;
 }
 
@@ -691,6 +703,124 @@ const getSettlementLocks = () => {
   return (window as any).__settlementLocks as Set<string>;
 };
 
+export async function getGroupDebtTransfers(groupId: string): Promise<DebtTransfer[]> {
+  const cacheKey = `debt-transfers:${groupId}`;
+  try {
+    const { data, error } = await supabase
+      .from("debt_transfers")
+      .select("*")
+      .eq("group_id", groupId)
+      .order("created_at", { ascending: false });
+    if (error) {
+      // Gracefully degrade if the migration has not been run yet
+      if (/debt_transfers|relation.*does not exist|schema cache/i.test(error.message)) {
+        return [];
+      }
+      throw error;
+    }
+    const transfers = (data ?? []).map((t: any) => ({
+      ...t,
+      amount: Number(t.amount),
+    })) as DebtTransfer[];
+    setCachedData(cacheKey, transfers).catch(() => {});
+    return transfers;
+  } catch (err) {
+    const cached = await getCachedData<DebtTransfer[]>(cacheKey);
+    if (cached) return cached;
+    return [];
+  }
+}
+
+export async function createDebtTransfer(opts: {
+  groupId: string;
+  middleUserId: string;
+  creditorId: string;
+  newDebtorId: string;
+  amount: number;
+  note?: string;
+}): Promise<DebtTransfer> {
+  const normalizedAmount = Math.round(Number(opts.amount) * 100) / 100;
+  if (!Number.isFinite(normalizedAmount) || normalizedAmount <= 0) {
+    throw new Error("Transfer amount must be greater than 0.");
+  }
+
+  const { data, error } = await supabase
+    .from("debt_transfers")
+    .insert({
+      group_id: opts.groupId,
+      middle_user_id: opts.middleUserId,
+      creditor_id: opts.creditorId,
+      new_debtor_id: opts.newDebtorId,
+      amount: normalizedAmount,
+      ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
+    })
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  const transfer = { ...data, amount: Number(data.amount) } as DebtTransfer;
+
+  // Send non-fatal notifications to both Ram (creditor) and Prem (new debtor)
+  Promise.all([
+    getGroup(opts.groupId),
+    getProfilesByIds([opts.middleUserId, opts.creditorId, opts.newDebtorId]),
+  ])
+    .then(async ([group, profiles]) => {
+      const pmap = new Map(profiles.map((p) => [p.id, p]));
+      const nameFor = (id: string) => {
+        const p = pmap.get(id);
+        return p?.full_name?.trim() || (p?.username ? `@${p.username}` : "A member");
+      };
+      const middleProfile = pmap.get(opts.middleUserId);
+      const middleName = nameFor(opts.middleUserId);
+      const creditorName = nameFor(opts.creditorId);
+      const newDebtorName = nameFor(opts.newDebtorId);
+      const groupLabel = group?.name ? ` in "${group.name}"` : "";
+      const noteSuffix = opts.note?.trim() ? ` (${opts.note.trim()})` : "";
+
+      const rows = [
+        {
+          recipient_id: opts.creditorId,
+          sender_id: opts.middleUserId,
+          type: "debt_transfer" as const,
+          status: "pending" as const,
+          group_id: opts.groupId,
+          amount: normalizedAmount,
+          message: `transferred ₹${normalizedAmount.toFixed(2)} payment to ${newDebtorName} → ${newDebtorName} now owes you ₹${normalizedAmount.toFixed(2)}${groupLabel}${noteSuffix}`,
+          sender_username: middleProfile?.username ?? null,
+          sender_upi: middleProfile?.upi_id ?? null,
+        },
+        {
+          recipient_id: opts.newDebtorId,
+          sender_id: opts.middleUserId,
+          type: "debt_transfer" as const,
+          status: "pending" as const,
+          group_id: opts.groupId,
+          amount: normalizedAmount,
+          message: `transferred ₹${normalizedAmount.toFixed(2)} of debt to you → you now owe ${creditorName} ₹${normalizedAmount.toFixed(2)}${groupLabel}${noteSuffix}`,
+          sender_username: middleProfile?.username ?? null,
+          sender_upi: middleProfile?.upi_id ?? null,
+        },
+      ];
+
+      const { error: notifErr } = await supabase.from("notifications").insert(rows);
+      if (notifErr && /debt_transfer|enum/i.test(notifErr.message)) {
+        // Fallback if enum value not yet migrated
+        const fallbackRows = rows.map((r) => ({ ...r, type: "expense_added" as const }));
+        await supabase.from("notifications").insert(fallbackRows);
+      } else if (notifErr) {
+        console.warn("Non-fatal debt_transfer notification error:", notifErr.message);
+      }
+      // Silence unused variable warning
+      void middleName;
+    })
+    .catch((err) => {
+      console.warn("Non-fatal debt_transfer notification error:", err);
+    });
+
+  return transfer;
+}
+
 async function getRemainingDebt(
   payerId: string,
   payeeId: string,
@@ -700,18 +830,21 @@ async function getRemainingDebt(
     ? [{ id: groupId, name: "", description: null, created_by: "", created_at: "" }]
     : await getMyGroups(payerId);
   if (groups.length === 0) return 0;
-  const expenseArrays = await Promise.all(groups.map((g) => getGroupExpenses(g.id)));
+  const [expenseArrays, splitsArrays, transferArrays] = await Promise.all([
+    Promise.all(groups.map((g) => getGroupExpenses(g.id))),
+    Promise.all(groups.map((g) => getSplitsForGroup(g.id))),
+    Promise.all(groups.map((g) => getGroupDebtTransfers(g.id))),
+  ]);
   const allExpenses: Expense[] = expenseArrays.flat();
-  if (allExpenses.length === 0) return 0;
-
-  const splitsArrays = await Promise.all(groups.map((g) => getSplitsForGroup(g.id)));
   const splits = splitsArrays.flat();
+  const debtTransfers = transferArrays.flat();
+  if (allExpenses.length === 0 && debtTransfers.length === 0) return 0;
 
   const splitsByExpense: Record<string, ExpenseSplit[]> = {};
   for (const s of splits) {
     (splitsByExpense[s.expense_id] ??= []).push(s);
   }
-  const pairwiseDebts = computePairwiseDebts(allExpenses, splitsByExpense);
+  const pairwiseDebts = computePairwiseDebts(allExpenses, splitsByExpense, debtTransfers);
   const debt = pairwiseDebts.find((d) => d.from === payerId && d.to === payeeId);
   return debt ? debt.amount : 0;
 }

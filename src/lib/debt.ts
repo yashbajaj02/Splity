@@ -1,4 +1,4 @@
-import type { Expense, ExpenseSplit, PairwiseDebt } from "./app-types";
+import type { DebtTransfer, Expense, ExpenseSplit, PairwiseDebt } from "./app-types";
 
 function normalizeAmount(amount: number): number {
   return Math.round(amount * 100) / 100;
@@ -7,6 +7,7 @@ function normalizeAmount(amount: number): number {
 export function computePairwiseDebts(
   expenses: Expense[],
   splitsByExpense: Record<string, ExpenseSplit[]>,
+  debtTransfers: DebtTransfer[] = [],
 ): PairwiseDebt[] {
   const pairBalances = new Map<string, number>();
 
@@ -18,6 +19,25 @@ export function computePairwiseDebts(
       const key = `${split.user_id}->${expense.paid_by}`;
       pairBalances.set(key, (pairBalances.get(key) ?? 0) + owed);
     }
+  }
+
+  for (const transfer of debtTransfers) {
+    const amount = Number(transfer.amount);
+    if (amount <= 0) continue;
+    const { middle_user_id: middle, creditor_id: creditor, new_debtor_id: newDebtor } = transfer;
+    if (middle === creditor || middle === newDebtor || newDebtor === creditor) continue;
+
+    // 1. Subtract amount from middle_user_id -> creditor_id
+    const mcKey = `${middle}->${creditor}`;
+    pairBalances.set(mcKey, (pairBalances.get(mcKey) ?? 0) - amount);
+
+    // 2. Subtract amount from new_debtor_id -> middle_user_id
+    const nmKey = `${newDebtor}->${middle}`;
+    pairBalances.set(nmKey, (pairBalances.get(nmKey) ?? 0) - amount);
+
+    // 3. Add amount to new_debtor_id -> creditor_id
+    const ncKey = `${newDebtor}->${creditor}`;
+    pairBalances.set(ncKey, (pairBalances.get(ncKey) ?? 0) + amount);
   }
 
   const normalizedPairs = new Map<string, number>();

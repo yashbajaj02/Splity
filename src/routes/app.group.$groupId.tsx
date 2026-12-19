@@ -30,7 +30,6 @@ import {
   Film,
   Package,
   ArrowLeftRight,
-  Settings,
   Check,
   ImagePlus,
 } from "lucide-react";
@@ -44,13 +43,16 @@ import {
   deleteGroup,
   findUserByUsername,
   getGroup,
+  getGroupDebtTransfers,
   getGroupExpenses,
   getGroupMembers,
   getProfilesByIds,
   getSplitsForGroup,
   inviteToGroup,
   leaveGroup,
+  sendSettlementRequest,
   updateGroupAvatar,
+  updateGroupDebtTransferSetting,
   updateGroupName,
   uploadToCloudinary,
   getFriendsNotInGroup,
@@ -60,7 +62,7 @@ import {
 } from "@/lib/api";
 import { parseExpenseDescription, isSettlementExpense } from "@/lib/api";
 import { CategoryIcon } from "@/components/CategoryIcon";
-import type { Expense, ExpenseSplit, PairwiseDebt, Profile, Group, GroupMember, Friend, UserSearchResult } from "@/lib/app-types";
+import type { DebtTransfer, Expense, ExpenseSplit, PairwiseDebt, Profile, Group, GroupMember, Friend, UserSearchResult } from "@/lib/app-types";
 import { computePairwiseDebts } from "@/lib/debt";
 import { getInitials } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
@@ -71,6 +73,7 @@ import { PaidDialog } from "@/components/PaidDialog";
 import { ExpenseBreakdownSheet } from "@/components/ExpenseBreakdownSheet";
 import { ExpenseDetailsSheet } from "@/components/ExpenseDetailsSheet";
 import { GroupChatPage } from "@/components/GroupChatPage";
+import { TransferDebtDialog } from "@/components/TransferDebtDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -122,7 +125,7 @@ function GroupDetail() {
   const [visibleExpenseCount, setVisibleExpenseCount] = useState(6);
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
-  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [settlePopoverOpen, setSettlePopoverOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"expenses" | "activity" | "chat">("expenses");
   
@@ -293,6 +296,41 @@ function GroupDetail() {
     queryFn: () => getSplitsForGroup(groupId),
   });
 
+  const debtTransfersQuery = useCachedQuery(`debt-transfers:${groupId}`, {
+    queryKey: ["group-debt-transfers", groupId] as const,
+    queryFn: () => getGroupDebtTransfers(groupId),
+  });
+
+  const toggleAutoSettleMutation = useMutation({
+    mutationFn: (nextValue: boolean) => updateGroupDebtTransferSetting(groupId, nextValue),
+    onMutate: async (nextValue) => {
+      await queryClient.cancelQueries({ queryKey: ["group", groupId] });
+      const previous = queryClient.getQueryData<Group | null>(["group", groupId]);
+      if (previous) {
+        queryClient.setQueryData<Group>(["group", groupId], {
+          ...previous,
+          allow_debt_transfer: nextValue,
+        });
+      }
+      return { previous };
+    },
+    onError: (err: Error, _nextValue, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["group", groupId], context.previous);
+      }
+      toast.error(getCleanErrorMessage(err));
+    },
+    onSuccess: (_data, nextValue) => {
+      toast.success(
+        nextValue
+          ? "Auto Settle enabled — members can transfer owed amounts"
+          : "Auto Settle disabled",
+      );
+      queryClient.invalidateQueries({ queryKey: ["group", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["my-groups", userId] });
+    },
+  });
+
   useEffect(() => {
     const channel = supabase
       .channel(`group-live-${groupId}`)
@@ -303,6 +341,22 @@ function GroupDetail() {
           queryClient.invalidateQueries({ queryKey: ["group-expenses", groupId] });
           queryClient.invalidateQueries({ queryKey: ["group-splits", groupId] });
           queryClient.invalidateQueries({ queryKey: ["settle", userId] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "debt_transfers", filter: `group_id=eq.${groupId}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["group-debt-transfers", groupId] });
+          queryClient.invalidateQueries({ queryKey: ["settle", userId] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "groups", filter: `id=eq.${groupId}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["group", groupId] });
+          queryClient.invalidateQueries({ queryKey: ["my-groups", userId] });
         },
       )
       .on(
@@ -357,6 +411,7 @@ function GroupDetail() {
   const acceptedMembers = members.filter((member) => member.status === "accepted");
   const pendingMembers = members.filter((member) => member.status === "pending");
   const expenses = expensesQuery.data ?? [];
+  const debtTransfers = debtTransfersQuery.data ?? [];
 
   const filteredExpenses = expenses.filter((expense) => {
     const { cleanDescription } = parseExpenseDescription(expense.description);
@@ -369,15 +424,45 @@ function GroupDetail() {
     return true;
   });
 
-  const visibleExpenses = filteredExpenses.slice(0, visibleExpenseCount);
-  const hasMoreExpenses = filteredExpenses.length > visibleExpenseCount;
+  const filteredTransfers = debtTransfers.filter((transfer) => {
+    const transferDate = transfer.created_at.slice(0, 10);
+    if (fromDate && transferDate < fromDate) return false;
+    if (toDate && transferDate > toDate) return false;
+    return true;
+  });
 
-  const groupedExpenses = useMemo(() => {
-    const groups: { key: string; label: string; items: typeof visibleExpenses }[] = [];
-    const groupMap = new Map<string, typeof visibleExpenses>();
+  const combinedFeed = useMemo(() => {
+    type FeedItem =
+      | { kind: "expense"; id: string; created_at: string; expense: Expense }
+      | { kind: "transfer"; id: string; created_at: string; transfer: DebtTransfer };
+
+    const items: FeedItem[] = [
+      ...filteredExpenses.map((expense) => ({
+        kind: "expense" as const,
+        id: `exp-${expense.id}`,
+        created_at: expense.created_at,
+        expense,
+      })),
+      ...filteredTransfers.map((transfer) => ({
+        kind: "transfer" as const,
+        id: `dt-${transfer.id}`,
+        created_at: transfer.created_at,
+        transfer,
+      })),
+    ];
+
+    items.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return items;
+  }, [filteredExpenses, filteredTransfers]);
+
+  const visibleFeedItems = combinedFeed.slice(0, visibleExpenseCount);
+  const hasMoreExpenses = combinedFeed.length > visibleExpenseCount;
+
+  const groupedFeed = useMemo(() => {
+    const groups: { key: string; label: string; items: typeof visibleFeedItems }[] = [];
+    const groupMap = new Map<string, typeof visibleFeedItems>();
 
     const now = new Date();
-    // Use local date strings for comparison to avoid timezone issues
     const pad = (n: number) => n.toString().padStart(2, "0");
     const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
@@ -385,8 +470,7 @@ function GroupDetail() {
     yDate.setDate(yDate.getDate() - 1);
     const yesterdayStr = `${yDate.getFullYear()}-${pad(yDate.getMonth() + 1)}-${pad(yDate.getDate())}`;
 
-    for (const item of visibleExpenses) {
-      // item.created_at is UTC, convert to local date for comparison
+    for (const item of visibleFeedItems) {
       const itemDate = new Date(item.created_at);
       const itemDateStr = `${itemDate.getFullYear()}-${pad(itemDate.getMonth() + 1)}-${pad(itemDate.getDate())}`;
 
@@ -414,16 +498,19 @@ function GroupDetail() {
       list.push(item);
     }
     return groups;
-  }, [visibleExpenses]);
+  }, [visibleFeedItems]);
 
   const splitsByExpense: Record<string, ExpenseSplit[]> = {};
   for (const split of splitsQuery.data ?? []) {
     (splitsByExpense[split.expense_id] ??= []).push(split);
   }
 
-  const pairwiseDebts = computePairwiseDebts(expenses, splitsByExpense);
+  const pairwiseDebts = computePairwiseDebts(expenses, splitsByExpense, debtTransfers);
   const visibleDebts = pairwiseDebts.filter((debt) => debt.from === userId || debt.to === userId);
+  const owedToMeInGroup = visibleDebts.filter((debt) => debt.to === userId && debt.amount > 0.009);
   const isCreator = group ? group.created_by === userId : false;
+  const isAdmin =
+    isCreator || acceptedMembers.some((member) => member.user_id === userId && member.role === "admin");
   const isMember = acceptedMembers.some((member) => member.user_id === userId);
 
   const groupTotalOwe = useMemo(() => {
@@ -478,7 +565,7 @@ function GroupDetail() {
 
         {/* Top-right: Three-dot More menu */}
         <div className="absolute right-0 top-2 z-10">
-          <Popover>
+          <Popover open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
@@ -488,25 +575,60 @@ function GroupDetail() {
                 <span className="font-bold text-xl leading-none tracking-wider select-none">···</span>
               </button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-52 p-1.5 rounded-2xl border-slate-100 shadow-xl bg-white">
+            <PopoverContent align="end" className="w-60 p-1.5 rounded-2xl border-slate-100 shadow-xl bg-white">
               <div className="space-y-1">
                 <button
                   type="button"
-                  onClick={() => setInviteModalOpen(true)}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setInviteModalOpen(true);
+                  }}
                   className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors text-left"
                 >
                   <UserPlus className="w-4 h-4 text-emerald-600" />
                   <span>Invite Members</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSettingsModalOpen(true)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors text-left"
-                >
-                  <Settings className="w-4 h-4 text-slate-500" />
-                  <span>Group Settings</span>
-                </button>
+                {isAdmin && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="px-3 py-2 rounded-xl hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <ArrowLeftRight className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span className="text-xs font-semibold text-slate-700 truncate">
+                          Auto Settle
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!!group.allow_debt_transfer}
+                        aria-label="Toggle Auto Settle"
+                        disabled={toggleAutoSettleMutation.isPending}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleAutoSettleMutation.mutate(!group.allow_debt_transfer);
+                        }}
+                        className={cn(
+                          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60",
+                          group.allow_debt_transfer ? "bg-emerald-600" : "bg-slate-200",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition-transform duration-200",
+                            group.allow_debt_transfer ? "translate-x-4" : "translate-x-0",
+                          )}
+                        />
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-400 leading-snug mt-1 pl-6">
+                      Allow members to pass owed amounts to others
+                    </p>
+                  </div>
+                )}
 
                 {isMember && !isCreator && (
                   <AlertDialog>
@@ -730,6 +852,9 @@ function GroupDetail() {
                       payeeUpiId={profileMap.get(d.to)?.upi_id ?? null}
                       groupId={groupId}
                       counterpartyId={d.to === userId ? d.from : d.to}
+                      allowDebtTransfer={!!group.allow_debt_transfer}
+                      eligibleDebtors={owedToMeInGroup.filter((x) => x.from !== d.to)}
+                      profileMap={profileMap}
                     />
                   ))}
                 </div>
@@ -887,42 +1012,42 @@ function GroupDetail() {
           </Popover>
         </div>
 
-        {/* Expense List */}
-        {filteredExpenses.length === 0 ? (
+        {/* Expense & Debt Transfer List */}
+        {combinedFeed.length === 0 ? (
           <div className="rounded-2xl bg-white border border-slate-100 p-8 text-center">
             <p className="text-sm font-semibold text-slate-800">
               No expenses in this period
             </p>
             <p className="text-xs text-slate-400 mt-1">
-              {expenses.length === 0
+              {expenses.length === 0 && debtTransfers.length === 0
                 ? "Tap Add Expense to get started"
                 : "Try adjusting your filters"}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {groupedExpenses.map((group) => (
-              <div key={group.key} className="space-y-2">
+            {groupedFeed.map((feedGroup) => (
+              <div key={feedGroup.key} className="space-y-2">
                 <h3
                   className={cn(
                     "flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest px-1",
-                    group.key === "today" ? "text-emerald-700" : "text-slate-400"
+                    feedGroup.key === "today" ? "text-emerald-700" : "text-slate-400"
                   )}
                 >
                   <span
                     className={cn(
                       "w-1.5 h-1.5 rounded-full",
-                      group.key === "today"
+                      feedGroup.key === "today"
                         ? "bg-emerald-600 animate-badge-pulse"
                         : "bg-slate-300"
                     )}
                   />
-                  {group.label}
+                  {feedGroup.label}
                 </h3>
                 <div className="space-y-2">
-                  {group.items.map((expense, index) => (
+                  {feedGroup.items.map((item, index) => (
                     <motion.div
-                      key={expense.id}
+                      key={item.id}
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{
@@ -931,19 +1056,26 @@ function GroupDetail() {
                         ease: [0.25, 1, 0.5, 1],
                       }}
                     >
-                      <ExpenseRow
-                        expense={expense}
-                        currentUserId={userId}
-                        creatorDisplayName={nameOfDisplay(expense.created_by)}
-                        canRemove={canDeleteExpense(expense, userId)}
-                        removeBusy={removeExpenseMutation.isPending}
-                        onRemove={() => removeExpenseMutation.mutate(expense.id)}
-                        initialSplits={splitsByExpense[expense.id]}
-                        acceptedMembers={acceptedMembers.map((member) => ({
-                          id: member.user_id,
-                          name: nameOf(member.user_id),
-                        }))}
-                      />
+                      {item.kind === "expense" ? (
+                        <ExpenseRow
+                          expense={item.expense}
+                          currentUserId={userId}
+                          creatorDisplayName={nameOfDisplay(item.expense.created_by)}
+                          canRemove={canDeleteExpense(item.expense, userId)}
+                          removeBusy={removeExpenseMutation.isPending}
+                          onRemove={() => removeExpenseMutation.mutate(item.expense.id)}
+                          initialSplits={splitsByExpense[item.expense.id]}
+                          acceptedMembers={acceptedMembers.map((member) => ({
+                            id: member.user_id,
+                            name: nameOf(member.user_id),
+                          }))}
+                        />
+                      ) : (
+                        <DebtTransferRow
+                          transfer={item.transfer}
+                          nameOfDisplay={nameOfDisplay}
+                        />
+                      )}
                     </motion.div>
                   ))}
                 </div>
@@ -987,31 +1119,13 @@ function GroupDetail() {
         onOpenChange={setInviteModalOpen}
       />
 
-      {/* ── Group Settings Dialog ── */}
-      <GroupSettingsDialog
-        group={group}
-        members={acceptedMembers}
-        pendingMembers={pendingMembers}
-        profileMap={profileMap}
-        currentUserId={userId}
-        isCreator={isCreator}
-        open={settingsModalOpen}
-        onOpenChange={setSettingsModalOpen}
-        onInviteClick={() => {
-          setSettingsModalOpen(false);
-          setInviteModalOpen(true);
-        }}
-        onLeave={() => leaveMutation.mutate()}
-        leaveBusy={leaveMutation.isPending}
-        onDelete={() => deleteMutation.mutate()}
-        deleteBusy={deleteMutation.isPending}
-      />
-
       {/* ── Member Balances Dialog ── */}
       <MemberBalancesDialog
         open={memberBalancesOpen}
         onOpenChange={setMemberBalancesOpen}
         debts={visibleDebts}
+        owedToMeInGroup={owedToMeInGroup}
+        allowDebtTransfer={!!group.allow_debt_transfer}
         userId={userId}
         profileMap={profileMap}
         nameOfDisplay={nameOfDisplay}
@@ -1631,12 +1745,60 @@ function GroupMembersDialog({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// DebtTransferRow — Inline entry in the group Expenses / Activity feed
+// ─────────────────────────────────────────────────────────────────────────────
+const DebtTransferRow = memo(function DebtTransferRow({
+  transfer,
+  nameOfDisplay,
+}: {
+  transfer: DebtTransfer;
+  nameOfDisplay: (id: string) => string;
+}) {
+  const middleName = nameOfDisplay(transfer.middle_user_id);
+  const creditorName = nameOfDisplay(transfer.creditor_id);
+  const newDebtorName = nameOfDisplay(transfer.new_debtor_id);
+  const amountText = `₹${Number(transfer.amount).toFixed(2)}`;
+  const oweVerb = newDebtorName === "You" ? "owe" : "owes";
+
+  const d = new Date(transfer.created_at);
+  const timeStr = !isNaN(d.getTime())
+    ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+    : "";
+
+  return (
+    <div className="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-100/90 shadow-2xs select-none">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-10 h-10 rounded-2xl bg-white border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0 shadow-2xs">
+          <ArrowLeftRight className="w-4 h-4 stroke-[2.2]" />
+        </div>
+        <div className="min-w-0">
+          <p className="font-display font-bold text-xs sm:text-sm text-slate-900 leading-snug">
+            {middleName} transferred {amountText} payment to {newDebtorName} → {newDebtorName} now {oweVerb}{" "}
+            {creditorName} {amountText}
+          </p>
+          <p className="text-[11px] text-emerald-700/80 font-medium truncate mt-0.5">
+            Debt transfer{transfer.note?.trim() ? ` • ${transfer.note.trim()}` : ""}
+            {timeStr ? ` • ${timeStr}` : ""}
+          </p>
+        </div>
+      </div>
+
+      <div className="text-right shrink-0 pl-2">
+        <p className="font-display font-bold text-sm text-emerald-700">{amountText}</p>
+      </div>
+    </div>
+  );
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // MemberBalancesDialog — Clickable popup showing all member balances
 // ─────────────────────────────────────────────────────────────────────────────
 function MemberBalancesDialog({
   open,
   onOpenChange,
   debts,
+  owedToMeInGroup,
+  allowDebtTransfer,
   userId,
   profileMap,
   nameOfDisplay,
@@ -1646,6 +1808,8 @@ function MemberBalancesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   debts: PairwiseDebt[];
+  owedToMeInGroup: PairwiseDebt[];
+  allowDebtTransfer: boolean;
   userId: string;
   profileMap: Map<string, Profile>;
   nameOfDisplay: (id: string) => string;
@@ -1681,140 +1845,12 @@ function MemberBalancesDialog({
                 payeeUpiId={profileMap.get(d.to)?.upi_id ?? null}
                 groupId={groupId}
                 counterpartyId={d.to === userId ? d.from : d.to}
+                allowDebtTransfer={allowDebtTransfer}
+                eligibleDebtors={owedToMeInGroup.filter((x) => x.from !== d.to)}
+                profileMap={profileMap}
               />
             ))
           )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// GroupSettingsDialog — Info, Members, and Delete options
-// ─────────────────────────────────────────────────────────────────────────────
-function GroupSettingsDialog({
-  group,
-  members,
-  pendingMembers,
-  profileMap,
-  currentUserId,
-  isCreator,
-  open,
-  onOpenChange,
-  onInviteClick,
-  onLeave,
-  leaveBusy,
-  onDelete,
-  deleteBusy,
-}: {
-  group: Group;
-  members: GroupMember[];
-  pendingMembers: GroupMember[];
-  profileMap: Map<string, Profile>;
-  currentUserId: string;
-  isCreator: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onInviteClick: () => void;
-  onLeave: () => void;
-  leaveBusy: boolean;
-  onDelete: () => void;
-  deleteBusy: boolean;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden border-slate-100 shadow-2xl bg-white">
-        <DialogHeader className="px-6 py-4 border-b border-slate-100 shrink-0">
-          <DialogTitle className="font-display font-bold text-lg text-slate-900">
-            Group Settings
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
-          {/* Group Info */}
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white font-bold flex items-center justify-center text-base">
-              {group.name.slice(0, 2).toUpperCase()}
-            </div>
-            <div>
-              <p className="font-display font-bold text-base text-slate-900">{group.name}</p>
-              <p className="text-xs text-slate-400">
-                Created {new Date(group.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
-              </p>
-            </div>
-          </div>
-
-          {/* Members List */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Members ({members.length + pendingMembers.length})
-              </span>
-              <button
-                type="button"
-                onClick={onInviteClick}
-                className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" /> Invite
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              {members.map((m) => {
-                const p = profileMap.get(m.user_id);
-                const dName =
-                  m.user_id === currentUserId
-                    ? "You"
-                    : p?.full_name?.trim() || p?.username?.trim() || "User";
-                return (
-                  <div key={m.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar className="w-8 h-8 rounded-full shrink-0 ring-1 ring-slate-200/60 shadow-2xs">
-                        <AvatarImage src={p?.avatar_url || undefined} alt={dName} />
-                        <AvatarFallback className="bg-emerald-100 text-emerald-800 font-bold text-xs">
-                          {dName.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="text-xs font-bold text-slate-800">{dName}</p>
-                        {p?.username && <p className="text-[10px] text-slate-400">@{p.username}</p>}
-                      </div>
-                    </div>
-                    {m.user_id === group.created_by && (
-                      <span className="text-[10px] font-bold text-slate-500 bg-white border px-2 py-0.5 rounded-md">
-                        Admin
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Danger Zone */}
-          <div className="pt-2 border-t border-slate-100 space-y-2">
-            <span className="text-xs font-bold text-rose-500 uppercase tracking-wider">Danger Zone</span>
-            {!isCreator ? (
-              <button
-                type="button"
-                onClick={onLeave}
-                disabled={leaveBusy}
-                className="w-full py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors"
-              >
-                Leave Group
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onDelete}
-                disabled={deleteBusy}
-                className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors shadow-xs"
-              >
-                Delete Group
-              </button>
-            )}
-          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -2172,6 +2208,9 @@ function PendingSettlementDropdownRow({
   payeeUpiId,
   groupId,
   counterpartyId,
+  allowDebtTransfer = false,
+  eligibleDebtors = [],
+  profileMap,
 }: {
   debt: PairwiseDebt;
   userId: string;
@@ -2183,13 +2222,37 @@ function PendingSettlementDropdownRow({
   payeeUpiId: string | null;
   groupId: string;
   counterpartyId: string;
+  allowDebtTransfer?: boolean;
+  eligibleDebtors?: PairwiseDebt[];
+  profileMap?: Map<string, Profile>;
 }) {
   const isNegative = debt.from === userId;
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [remindSent, setRemindSent] = useState(false);
+  const queryClient = useQueryClient();
+
+  const canTransferDebt = isNegative && allowDebtTransfer && eligibleDebtors.length > 0;
+
+  const remindMutation = useMutation({
+    mutationFn: () =>
+      sendSettlementRequest({
+        recipientId: counterpartyId,
+        senderId: userId,
+        amount: debt.amount,
+        message: `Please settle up ₹${debt.amount.toFixed(2)} for "${groupName}" on Splity`,
+      }),
+    onSuccess: () => {
+      setRemindSent(true);
+      toast.success(`Reminder sent to ${counterpartyName}`);
+      queryClient.invalidateQueries({ queryKey: ["notifications", userId] });
+    },
+    onError: (err: Error) => toast.error(getCleanErrorMessage(err)),
+  });
 
   return (
     <>
-      <div className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition-colors">
+      <div className="flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-slate-50 transition-colors">
         <div
           onClick={() => setSheetOpen(true)}
           className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer select-none"
@@ -2213,7 +2276,7 @@ function PendingSettlementDropdownRow({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 pl-1">
+        <div className="flex items-center gap-1.5 shrink-0 pl-1">
           <p
             className={cn(
               "font-display font-bold text-xs",
@@ -2224,24 +2287,44 @@ function PendingSettlementDropdownRow({
           </p>
 
           {isNegative ? (
-            <QrPayDialog
-              payeeName={counterpartyName}
-              payeeUpiId={payeeUpiId}
-              amount={debt.amount}
-              note={`Splity settlement`}
-              currentUserId={userId}
-              counterpartyId={counterpartyId}
-              groupId={groupId}
-              trigger={
+            <div className="flex items-center gap-1">
+              {canTransferDebt && (
                 <button
                   type="button"
-                  className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-xs active:scale-95"
+                  onClick={() => setTransferOpen(true)}
+                  className="px-2 py-1 rounded-full border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold transition-colors active:scale-95 whitespace-nowrap"
                 >
-                  Pay
+                  Transfer Debt
                 </button>
-              }
-            />
-          ) : null}
+              )}
+              <QrPayDialog
+                payeeName={counterpartyName}
+                payeeUpiId={payeeUpiId}
+                amount={debt.amount}
+                note={`Splity settlement`}
+                currentUserId={userId}
+                counterpartyId={counterpartyId}
+                groupId={groupId}
+                trigger={
+                  <button
+                    type="button"
+                    className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-xs active:scale-95"
+                  >
+                    Pay
+                  </button>
+                }
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={remindMutation.isPending || remindSent}
+              onClick={() => remindMutation.mutate()}
+              className="px-2.5 py-1 rounded-full border border-emerald-500 text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 text-[10px] font-bold transition-colors active:scale-95 whitespace-nowrap"
+            >
+              {remindSent ? "Sent" : "Remind"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -2256,7 +2339,24 @@ function PendingSettlementDropdownRow({
         negative={isNegative}
         groupId={groupId}
         payeeUpiId={payeeUpiId}
+        onRemind={() => remindMutation.mutate()}
+        remindBusy={remindMutation.isPending}
+        remindSent={remindSent}
       />
+
+      {canTransferDebt && profileMap && (
+        <TransferDebtDialog
+          open={transferOpen}
+          onOpenChange={setTransferOpen}
+          groupId={groupId}
+          currentUserId={userId}
+          creditorId={counterpartyId}
+          creditorName={counterpartyName}
+          owedToCreditor={debt.amount}
+          eligibleDebtors={eligibleDebtors}
+          profileMap={profileMap}
+        />
+      )}
     </>
   );
 }

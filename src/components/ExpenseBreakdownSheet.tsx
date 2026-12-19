@@ -10,8 +10,8 @@ import {
   DrawerTitle,
   DrawerFooter,
 } from "@/components/ui/drawer";
-import { getMyGroups, getGroupExpenses, getSplitsForGroup, getProfilesByIds, isSettlementExpense } from "@/lib/api";
-import type { Expense, ExpenseSplit } from "@/lib/app-types";
+import { getMyGroups, getGroupExpenses, getGroupDebtTransfers, getSplitsForGroup, getProfilesByIds, isSettlementExpense } from "@/lib/api";
+import type { DebtTransfer, Expense, ExpenseSplit } from "@/lib/app-types";
 import { computePairwiseLedger } from "@/lib/ledger";
 import { QrPayDialog } from "@/components/QrPayDialog";
 import { PaidDialog } from "@/components/PaidDialog";
@@ -129,11 +129,14 @@ export function ExpenseBreakdownSheet({
     enabled: open,
     queryFn: async () => {
       const groups = await getMyGroups(currentUserId);
-      const expenseArrays = await Promise.all(groups.map((g) => getGroupExpenses(g.id)));
+      const [expenseArrays, splitsArrays, transferArrays] = await Promise.all([
+        Promise.all(groups.map((g) => getGroupExpenses(g.id))),
+        Promise.all(groups.map((g) => getSplitsForGroup(g.id))),
+        Promise.all(groups.map((g) => getGroupDebtTransfers(g.id))),
+      ]);
       const allExpenses: Expense[] = expenseArrays.flat();
-
-      const splitsArrays = await Promise.all(groups.map((g) => getSplitsForGroup(g.id)));
       const splits = splitsArrays.flat();
+      const allDebtTransfers: DebtTransfer[] = transferArrays.flat();
 
       const splitsByExpense: Record<string, ExpenseSplit[]> = {};
       for (const s of splits) {
@@ -141,14 +144,20 @@ export function ExpenseBreakdownSheet({
       }
       const profiles = await getProfilesByIds([currentUserId, counterpartyId]);
       const profileMap = new Map(profiles.map((p) => [p.id, p]));
-      return { allExpenses, splitsByExpense, profileMap };
+      return { allExpenses, allDebtTransfers, splitsByExpense, profileMap };
     },
   });
 
-  const { allExpenses = [], splitsByExpense = {}, profileMap = new Map() } = data ?? {};
+  const { allExpenses = [], allDebtTransfers = [], splitsByExpense = {}, profileMap = new Map() } = data ?? {};
 
   // Compute the running pairwise ledger since last full settlement (newest first)
-  const ledger = computePairwiseLedger(currentUserId, counterpartyId, allExpenses, splitsByExpense);
+  const ledger = computePairwiseLedger(
+    currentUserId,
+    counterpartyId,
+    allExpenses,
+    splitsByExpense,
+    allDebtTransfers,
+  );
 
   const ledgerItems = ledger.items;
   const totalShared = ledger.totalSharedAmount;

@@ -116,6 +116,34 @@ export function useSupabaseRealtime(userId: string | undefined) {
             {
               event: "*",
               schema: "public",
+              table: "debt_transfers",
+              filter: `group_id=eq.${group.id}`,
+            },
+            () => {
+              queryClient.invalidateQueries({ queryKey: ["group-debt-transfers", group.id] });
+              queryClient.invalidateQueries({ queryKey: ["settle", userId] });
+              queryClient.invalidateQueries({ queryKey: ["expense-breakdown"] });
+              queryClient.invalidateQueries({ queryKey: ["qr-expense-breakdown"] });
+            },
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "groups",
+              filter: `id=eq.${group.id}`,
+            },
+            () => {
+              queryClient.invalidateQueries({ queryKey: ["group", group.id] });
+              queryClient.invalidateQueries({ queryKey: ["my-groups", userId] });
+            },
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
               table: "group_members",
               filter: `group_id=eq.${group.id}`,
             },

@@ -1,4 +1,4 @@
-import type { Expense, ExpenseSplit } from "./app-types";
+import type { DebtTransfer, Expense, ExpenseSplit } from "./app-types";
 import { isSettlementExpense } from "./api";
 
 export function getCleanExpenseDescription(rawDescription: string): string {
@@ -44,8 +44,9 @@ export function computePairwiseLedger(
   counterpartyId: string,
   allExpenses: Expense[],
   splitsByExpense: Record<string, ExpenseSplit[]>,
+  debtTransfers: DebtTransfer[] = [],
 ): PairwiseLedgerResult {
-  if (!currentUserId || !counterpartyId || allExpenses.length === 0) {
+  if (!currentUserId || !counterpartyId || (allExpenses.length === 0 && debtTransfers.length === 0)) {
     return {
       items: [],
       totalExpensesCount: 0,
@@ -128,6 +129,75 @@ export function computePairwiseLedger(
         amount: Number(exp.amount),
         yourShare,
         counterpartyShare,
+        netDelta,
+        runningBalanceAfter: 0,
+      });
+    }
+  }
+
+  // 1b. Incorporate debt transfers affecting the pair (currentUserId, counterpartyId)
+  // Using sign convention: positive netDelta means counterparty owes currentUserId more.
+  for (const transfer of debtTransfers) {
+    const amount = Number(transfer.amount);
+    if (amount <= 0) continue;
+    const { middle_user_id: middle, creditor_id: creditor, new_debtor_id: newDebtor } = transfer;
+
+    let netDelta = 0;
+    let paidBy = middle;
+    let label = "Debt transfer";
+
+    if (
+      (currentUserId === middle && counterpartyId === creditor) ||
+      (currentUserId === creditor && counterpartyId === middle)
+    ) {
+      // middle -> creditor decreases by amount
+      netDelta = currentUserId === middle ? +amount : -amount;
+      paidBy = middle;
+      label = transfer.note?.trim()
+        ? `Debt transfer • ${transfer.note.trim()}`
+        : "Debt transfer";
+    } else if (
+      (currentUserId === newDebtor && counterpartyId === middle) ||
+      (currentUserId === middle && counterpartyId === newDebtor)
+    ) {
+      // newDebtor -> middle decreases by amount
+      netDelta = currentUserId === newDebtor ? +amount : -amount;
+      paidBy = newDebtor;
+      label = transfer.note?.trim()
+        ? `Debt transfer • ${transfer.note.trim()}`
+        : "Debt transfer";
+    } else if (
+      (currentUserId === newDebtor && counterpartyId === creditor) ||
+      (currentUserId === creditor && counterpartyId === newDebtor)
+    ) {
+      // newDebtor -> creditor increases by amount
+      netDelta = currentUserId === creditor ? +amount : -amount;
+      paidBy = creditor;
+      label = transfer.note?.trim()
+        ? `Transferred debt • ${transfer.note.trim()}`
+        : "Transferred debt";
+    }
+
+    if (netDelta !== 0) {
+      relevantList.push({
+        id: `dt-${transfer.id}`,
+        expense: {
+          id: `dt-${transfer.id}`,
+          group_id: transfer.group_id,
+          description: label,
+          amount,
+          paid_by: paidBy,
+          created_by: middle,
+          created_at: transfer.created_at,
+        },
+        description: label,
+        cleanDescription: label,
+        isSettlement: true,
+        paidBy,
+        createdAt: transfer.created_at,
+        amount,
+        yourShare: amount,
+        counterpartyShare: amount,
         netDelta,
         runningBalanceAfter: 0,
       });

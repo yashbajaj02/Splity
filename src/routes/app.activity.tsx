@@ -308,7 +308,7 @@ function ActivityPage() {
     for (const n of notifications) {
       if (n.type !== "expense_added" && n.type !== "settlement_confirmed") {
         if (typeFilter === "expenses") continue;
-        if (typeFilter === "settlements") continue;
+        if (typeFilter === "settlements" && n.type !== "debt_transfer") continue;
         if (typeFilter === "friend_requests" && n.type !== "friend_request") continue;
 
         if (n.type === "friend_request" && n.sender_id) {
@@ -1465,6 +1465,7 @@ const NotificationCard = memo(function NotificationCard({
   const isInvite = notification.type === "group_invite";
   const isFriendRequest = notification.type === "friend_request";
   const isSettlementRequest = notification.type === "settlement_request";
+  const isDebtTransfer = notification.type === "debt_transfer";
   const pending = notification.status === "pending";
   const isAccepted = notification.status === "accepted";
 
@@ -1482,7 +1483,10 @@ const NotificationCard = memo(function NotificationCard({
   let cardDisplayName = senderDisplayName;
   let actionText = "";
 
-  if (isSettlementRequest) {
+  if (isDebtTransfer) {
+    cardDisplayName = senderDisplayName;
+    actionText = notification.message || "Transferred a debt payment";
+  } else if (isSettlementRequest) {
     cardDisplayName = senderDisplayName;
     actionText = "Requested a settlement";
   } else if (isInvite) {
@@ -1503,6 +1507,13 @@ const NotificationCard = memo(function NotificationCard({
   const handleCardClick = () => {
     if (isInvite || isFriendRequest) {
       // Do not open details sheet for invites or friend requests
+      return;
+    }
+    if (isDebtTransfer) {
+      if (pending) onMarkRead();
+      if (notification.group_id) {
+        navigate({ to: "/app/group/$groupId", params: { groupId: notification.group_id } });
+      }
       return;
     }
     if (counterpartyId) {
