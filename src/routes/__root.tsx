@@ -8,9 +8,15 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { AmbientEffects } from "../components/AmbientEffects";
+import { DeskSceneBackground } from "../components/DeskSceneBackground";
+import { useThemeSync } from "../hooks/use-theme";
+import { useResolvedMotionMode } from "../hooks/use-ambient-preference";
+import { MotionConfig } from "framer-motion";
 
 import appCss from "../styles.css?url";
 import { AuthProvider } from "../hooks/use-auth";
+import { isSupabaseConfigured } from "../lib/supabase";
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
@@ -22,7 +28,7 @@ function NotFoundComponent() {
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <div className="mt-6v">
+        <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
@@ -88,8 +94,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Split expenses with friends, roommates and groups.",
       },
       { name: "author", content: "Splity" },
-      { name: "theme-color", content: "#16A34A" },
-      { name: "msapplication-TileColor", content: "#16A34A" },
+      { name: "theme-color", content: "#0B0F0C" },
+      { name: "msapplication-TileColor", content: "#0B0F0C" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -108,7 +114,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.json" },
-      { rel: "icon", href: "/favicon.ico", sizes: "any" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
@@ -122,16 +128,28 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{
+          var p=localStorage.getItem('splity-theme');
+          var dark=p==='dark'||(p!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme=dark?'dark':'light';
+          document.documentElement.classList.toggle('dark',dark);
+          var mp=localStorage.getItem('splity-motion-mode');
+          if(mp!=='auto'&&mp!=='full'&&mp!=='lite'){
+            mp=(localStorage.getItem('splity-reduce-motion')==='true'||localStorage.getItem('splity-ambient-effects')==='off')?'lite':'auto';
+          }
+          var lowEnd=window.matchMedia('(prefers-reduced-motion: reduce)').matches||(navigator.connection&&navigator.connection.saveData)||(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+          var res=mp==='full'?'full':(mp==='lite'?'lite':(lowEnd?'lite':'full'));
+          document.documentElement.dataset.motionPreference=mp;
+          document.documentElement.dataset.motionMode=res;
+          document.documentElement.dataset.ambient=res==='full'?'on':'off';
+          document.documentElement.classList.toggle('reduce-motion',res==='lite');
+          if(res==='lite'){document.documentElement.setAttribute('data-reduce-motion','true');}
+        }catch(e){}})();` }} />
         <HeadContent />
       </head>
       <body>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem('splity-reduce-motion')==='true'){document.documentElement.classList.add('reduce-motion');}}catch(e){}})();`,
-          }}
-        />
         {children}
         <Scripts />
         <script
@@ -167,12 +185,26 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  useThemeSync();
+  const resolvedMotion = useResolvedMotionMode();
   const { queryClient } = Route.useRouteContext();
+
+  if (!isSupabaseConfigured) {
+    return (
+      <main className="mx-auto max-w-lg px-6 py-16">
+        <h1 className="font-display text-xl font-bold">Supabase configuration required</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your local environment
+          or deployment settings, then restart or rebuild the app.
+        </p>
+      </main>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
+        <MotionConfig reducedMotion={resolvedMotion === "lite" ? "always" : "user"}><DeskSceneBackground /><AmbientEffects /><Outlet /></MotionConfig>
         <Toaster position="top-center" richColors />
       </AuthProvider>
     </QueryClientProvider>

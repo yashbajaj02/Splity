@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { formatCurrency } from "@/lib/debt";
 
-const prefersReducedMotion =
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 export function CountUpCurrency({ amount, duration = 800 }: { amount: number; duration?: number }) {
+  const prefersReducedMotion = useReducedMotion();
   const [displayAmount, setDisplayAmount] = useState(0);
 
   useEffect(() => {
     const target = Number.isFinite(amount) ? amount : 0;
 
-    if (prefersReducedMotion || target === 0) {
+    if (prefersReducedMotion || document.documentElement.classList.contains("reduce-motion") || target === 0) {
       setDisplayAmount(target);
       return;
     }
@@ -32,7 +31,7 @@ export function CountUpCurrency({ amount, duration = 800 }: { amount: number; du
     frame = requestAnimationFrame(tick);
 
     return () => cancelAnimationFrame(frame);
-  }, [amount, duration]);
+  }, [amount, duration, prefersReducedMotion]);
 
   return <>{formatCurrency(displayAmount)}</>;
 }

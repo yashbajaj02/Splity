@@ -1,6 +1,10 @@
 import { getCleanErrorMessage, cn, getOptimizedCloudinaryUrl } from "@/lib/utils";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, lazy, Suspense } from "react";
+import { useMemo, useState, lazy, Suspense, type CSSProperties } from "react";
+import { defaultGroupAvatar } from "@/components/AvatarPickerDialog";
+import { useDashboardSearch } from "@/components/DashboardSearch";
+import { useQuery } from "@tanstack/react-query";
+import { getNotifications } from "@/lib/api";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import {
   Plus,
@@ -18,11 +22,14 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useSettleBalances } from "@/hooks/use-settle-balances";
-import { getMyGroups, getProfile } from "@/lib/api";
+import { getAllMyExpenses, getMyGroups, getProfile, isSettlementExpense } from "@/lib/api";
 import type { Group } from "@/lib/app-types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BalanceCard } from "@/components/BalanceCard";
 import { Button } from "@/components/ui/button";
+import { RecentExpensesCard, SpendingCard } from "@/components/DashboardExpenseInsights";
+import { DashboardUserAnalysisCard } from "@/components/DashboardUserAnalysisCard";
+import { DashboardAnalyticsGraphs } from "@/components/DashboardAnalyticsGraphs";
 
 const AddExpenseDialog = lazy(() =>
   import("@/components/AddExpenseDialog").then((m) => ({ default: m.AddExpenseDialog }))
@@ -45,18 +52,27 @@ export const Route = createFileRoute("/app/")({
 
 // Category squircle icons & palettes matching the reference mockup
 const GROUP_PALETTES = [
-  { icon: Home, bg: "bg-emerald-50 text-emerald-600" },
-  { icon: Compass, bg: "bg-sky-50 text-sky-600" },
-  { icon: Briefcase, bg: "bg-amber-50 text-amber-600" },
-  { icon: Calendar, bg: "bg-rose-50 text-rose-600" },
-  { icon: GraduationCap, bg: "bg-purple-50 text-purple-600" },
+  { icon: Home, bg: "bg-primary/10 text-primary" },
+  { icon: Compass, bg: "bg-secondary text-muted-foreground" },
+  { icon: Briefcase, bg: "bg-secondary text-muted-foreground" },
+  { icon: Calendar, bg: "bg-secondary text-muted-foreground" },
+  { icon: GraduationCap, bg: "bg-primary/10 text-primary" },
 ];
+
+const exactCurrency = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 function GroupsHome() {
   const { session } = useAuth();
   const userId = session?.user?.id ?? "";
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState("");
+  const { search: searchQuery, setSearch: setSearchQuery } = useDashboardSearch();
+  const notifications = useQuery({ queryKey: ["notifications", userId], queryFn: () => getNotifications(userId), enabled: !!userId });
+  const pendingCount = (notifications.data ?? []).filter(n => n.status === "pending").length;
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
 
@@ -85,6 +101,22 @@ function GroupsHome() {
 
   const settleQuery = useSettleBalances(userId, groupsQuery.data);
   const groups = groupsQuery.data ?? [];
+  // Reuse the activity page's query and the API's IndexedDB cache.
+  const expensesQuery = useCachedQuery(`all_my_expenses:${userId}`, {
+    queryKey: ["my-expenses", userId] as const,
+    queryFn: () => getAllMyExpenses(userId),
+    enabled: !!userId && !!groupsQuery.data && groups.length > 0,
+    staleTime: 60_000,
+  });
+  const groupNames = useMemo(() => new Map((groupsQuery.data ?? []).map(g => [g.id, g.name])), [groupsQuery.data]);
+  const expenses = useMemo(() => (expensesQuery.data ?? []).filter(e =>
+    groupNames.has(e.group_id) && !isSettlementExpense(e.description) &&
+    Number.isFinite(Number(e.amount)) && Number(e.amount) > 0 && !Number.isNaN(Date.parse(e.created_at))
+  ).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), [expensesQuery.data, groupNames]);
+  const expenseState = groupsQuery.isLoading && !groupsQuery.data ? "loading" :
+    groupsQuery.isError && !groupsQuery.data ? "error" :
+    groups.length && expensesQuery.isLoading && !expensesQuery.data ? "loading" :
+    groups.length && expensesQuery.isError && !expensesQuery.data ? "error" : "ready";
 
   const totalOwe = useMemo(
     () => settleQuery.data?.iOwe.reduce((sum, b) => sum + b.amount, 0) ?? 0,
@@ -106,157 +138,107 @@ function GroupsHome() {
 
   return (
     <>
-      <div className="space-y-5">
-        {/* Greeting + Header Row */}
-        <div className="pt-2">
-          {firstName && (
-            <p className="text-xs font-semibold text-emerald-700 animate-fade-in">
-              {greeting}, {firstName}! 👋
-            </p>
-          )}
-          <div className="flex items-center justify-between mt-1">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-              Groups
-            </h1>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof navigator !== "undefined" && !navigator.onLine) {
-                  toast.error("Requires internet to create a group");
-                  return;
-                }
-                setCreateDialogOpen(true);
-              }}
-              title={typeof navigator !== "undefined" && !navigator.onLine ? "Requires internet" : "Create new group"}
-              className={cn(
-                "h-9 px-3.5 rounded-full text-white flex items-center gap-1.5 shadow-sm btn-tactile font-semibold text-xs",
-                typeof navigator !== "undefined" && !navigator.onLine
-                  ? "bg-slate-400 cursor-not-allowed"
-                  : "bg-emerald-700 hover:bg-emerald-800",
-              )}
-              aria-label="Create new group"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>New Group</span>
+      <div className="space-y-7">
+        <header className="dashboard-heading ui-content-enter">
+          <div>
+            {firstName && <p className="mb-1 text-sm text-muted-foreground">{greeting}, {firstName}</p>}
+            <h1 className="font-display text-3xl font-semibold sm:text-4xl">Groups</h1>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => {
+              if (!navigator.onLine) { toast.error("Requires internet to create a group"); return; }
+              setCreateDialogOpen(true);
+            }} className="glass-pill inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold">
+              <Plus size={16} /> New Group
             </button>
+            <button type="button" disabled={!groups.length} onClick={() => setAddExpenseOpen(true)}
+              className="ui-interactive inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40">
+              <Plus size={16} /> Add Expense
+            </button>
+          </div>
+        </header>
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="bento-enter min-w-0 lg:col-span-7">
+            <BalanceCard className="h-full" totalOwe={totalOwe} totalOwed={totalOwed} isLoading={isBalanceLoading}
+              footer={<Link to="/app/settle" className="dashboard-balance-link">
+                <span>Open balances</span>
+                <span className="flex items-center gap-2 font-semibold text-foreground tabular-nums">
+                  {(settleQuery.data?.iOwe.length ?? 0) + (settleQuery.data?.owedToMe.length ?? 0)}
+                  <ChevronRight size={16} />
+                </span>
+              </Link>} />
+          </div>
+          <div className="bento-enter min-w-0 lg:col-span-5" style={{ "--item-index": 1 } as CSSProperties}>
+            <SpendingCard expenses={expenses} state={expenseState} retry={() => {
+              if (groupsQuery.isError) void groupsQuery.refetch();
+              else void expensesQuery.refetch();
+            }} />
+          </div>
+          <section className="glass-panel motion-surface bento-enter min-w-0 p-5 lg:col-span-7" style={{ "--item-index": 2 } as CSSProperties} aria-label="Your groups">
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-display text-xl font-semibold">Your groups</h2>
+              <span className="text-xs text-muted-foreground tabular-nums">{groups.length} total</span>
+            </div>
+            <label htmlFor="mobile-group-search" className="glass-pill mt-4 flex items-center gap-2 px-3 md:hidden">
+              <Search size={16} className="text-muted-foreground" />
+              <input id="mobile-group-search" name="mobile-group-search" aria-label="Search groups" placeholder="Search groups" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            </label>
+            <div className="mt-4">
+              {groupsQuery.isLoading && !groupsQuery.isPlaceholderData ? <p className="text-sm text-muted-foreground">Loading groups…</p>
+              : groupsQuery.isError ? <div><p className="text-sm text-muted-foreground">{(groupsQuery.error as Error).message}</p><Button className="mt-3" variant="outline" onClick={() => groupsQuery.refetch()}>Try again</Button></div>
+              : filteredGroups.length === 0 ? <div className="rounded-2xl bg-[var(--surface-tint)] p-4 text-sm text-muted-foreground">
+                  {searchQuery ? "No groups found. Try another search." : "Create your first group to share expenses."}
+                  {!searchQuery && <button type="button" onClick={() => setCreateDialogOpen(true)} className="mt-2 block text-primary">Create New Group</button>}
+                </div>
+              : <div className="divide-y divide-border">
+                {filteredGroups.map((g, index) => {
+                  const Icon = GROUP_PALETTES[index % GROUP_PALETTES.length].icon;
+                  const net = settleQuery.data?.groupBalances?.[g.id];
+                  return <Link key={g.id} to="/app/group/$groupId" params={{ groupId: g.id }}
+                    className="ui-interactive flex items-center gap-3 rounded-2xl px-1 py-3 hover:bg-[var(--surface-tint)]">
+                    <Avatar className="h-11 w-11 shrink-0 rounded-2xl">
+                      <AvatarImage src={getOptimizedCloudinaryUrl(g.avatar_url) || defaultGroupAvatar(g.id)} alt="" />
+                      <AvatarFallback className="rounded-2xl bg-primary/10 text-primary"><Icon size={20} /></AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{g.name}</span><span className="block truncate text-xs text-muted-foreground">{g.description || "Shared expenses"}</span></span>
+                    {net != null && <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums", net < -.005 ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary")}>
+                      {net < -.005 ? "−" : net > .005 ? "+" : ""}{exactCurrency.format(Math.abs(net))}</span>}
+                    <ChevronRight size={16} className="text-muted-foreground" />
+                  </Link>;
+                })}
+              </div>}
+            </div>
+          </section>
+          <div className="bento-enter min-w-0 self-start lg:col-span-5" style={{ "--item-index": 3 } as CSSProperties}>
+            <RecentExpensesCard expenses={expenses} groupNames={groupNames} state={expenseState} userId={userId} pendingCount={pendingCount} />
+          </div>
+          <div className="bento-enter min-w-0 lg:col-span-12" style={{ "--item-index": 4 } as CSSProperties}>
+            <DashboardUserAnalysisCard
+              expenses={expenses}
+              groupNames={groupNames}
+              state={expenseState}
+              iOwe={(settleQuery.data?.iOwe ?? []).map((b) => ({
+                name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
+                amount: b.amount,
+                groupName: b.settlementGroupName,
+              }))}
+              owedToMe={(settleQuery.data?.owedToMe ?? []).map((b) => ({
+                name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
+                amount: b.amount,
+                groupName: b.settlementGroupName,
+              }))}
+            />
+          </div>
+          <div className="bento-enter min-w-0 lg:col-span-12" style={{ "--item-index": 5 } as CSSProperties}>
+            <DashboardAnalyticsGraphs
+              expenses={expenses}
+              groups={groups}
+              groupBalances={settleQuery.data?.groupBalances}
+              state={expenseState}
+            />
           </div>
         </div>
-
-        {/* Interactive Balance Card with Wave & State Switcher */}
-        <BalanceCard
-          totalOwe={totalOwe}
-          totalOwed={totalOwed}
-          isLoading={isBalanceLoading}
-        />
-
-        {/* Search bar */}
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search groups"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-2xl py-2.5 pl-10 pr-9 text-sm text-slate-800 placeholder:text-slate-500 outline-none shadow-[var(--shadow-1)] focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:shadow-[0_0_12px_rgba(16,185,129,0.18)] transition-all duration-150"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Group list — spinner only on genuine first-ever cold load (no cache) */}
-        {groupsQuery.isLoading && !groupsQuery.isPlaceholderData ? (
-          <div className="flex justify-center py-16">
-            <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
-          </div>
-        ) : groupsQuery.isError ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
-            <p className="text-sm font-semibold text-slate-800">Groups could not load</p>
-            <p className="mt-1 text-xs text-slate-500">{(groupsQuery.error as Error).message}</p>
-            <Button
-              className="mt-4"
-              size="sm"
-              variant="outline"
-              onClick={() => groupsQuery.refetch()}
-            >
-              Try again
-            </Button>
-          </div>
-        ) : filteredGroups.length === 0 && searchQuery ? (
-          <div className="rounded-2xl bg-white border border-slate-100 p-8 text-center">
-            <p className="text-sm font-semibold text-slate-800">No groups found</p>
-            <p className="text-xs text-slate-400 mt-1">Try a different search term</p>
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {filteredGroups.map((g, idx) => {
-              const palette = GROUP_PALETTES[idx % GROUP_PALETTES.length];
-              const Icon = palette.icon;
-
-              return (
-                <Link
-                  key={g.id}
-                  to="/app/group/$groupId"
-                  params={{ groupId: g.id }}
-                  style={{ "--stagger": idx } as React.CSSProperties}
-                  className="group flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-100 shadow-[var(--shadow-1)] card-hover-green cursor-pointer animate-stagger-item"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    {g.avatar_url ? (
-                      <Avatar className="w-12 h-12 rounded-2xl shrink-0 transition-transform duration-200 group-hover:scale-110 shadow-2xs">
-                        <AvatarImage src={getOptimizedCloudinaryUrl(g.avatar_url)} alt={g.name} />
-                        <AvatarFallback className={`rounded-2xl ${palette.bg}`}>
-                          <Icon className="w-5 h-5 stroke-[2.2]" />
-                        </AvatarFallback>
-                      </Avatar>
-                    ) : (
-                      <div
-                        className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110 ${palette.bg}`}
-                      >
-                        <Icon className="w-5 h-5 stroke-[2.2]" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="font-display font-bold text-slate-900 text-sm truncate">
-                        {g.name}
-                      </p>
-                      <p className="text-xs text-slate-500 font-medium mt-0.5">
-                        {g.description ? g.description : "Split expenses"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <ChevronRight className="h-5 w-5 text-slate-400 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
-              );
-            })}
-
-            {/* Create New Group action card */}
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="w-full text-left p-4 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/30 hover:bg-emerald-50/60 transition-all flex items-center gap-3.5 active:scale-[0.99] card-hover"
-            >
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                <Plus className="w-6 h-6 stroke-[2.5]" />
-              </div>
-              <div>
-                <p className="font-display font-bold text-sm text-emerald-800">
-                  Create New Group
-                </p>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Start splitting with friends
-                </p>
-              </div>
-            </button>
-          </div>
-        )}
       </div>
 
       {createDialogOpen && (
@@ -267,18 +249,6 @@ function GroupsHome() {
             onOpenChange={setCreateDialogOpen}
           />
         </Suspense>
-      )}
-
-      {groups.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setAddExpenseOpen(true)}
-          className="fixed bottom-20 right-4 z-20 flex h-12 items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 shadow-xl transition-all duration-150 active:scale-[0.98] hover:scale-[1.02] hover:shadow-2xl text-xs font-bold"
-          aria-label="Add expense"
-        >
-          <Plus className="h-4 w-4 stroke-[3]" />
-          <span>Add Expense</span>
-        </button>
       )}
 
       {addExpenseOpen && (

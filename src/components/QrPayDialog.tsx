@@ -202,7 +202,7 @@ export function QrPayDialog({
         <Button
           size="sm"
           id={`qr-pay-trigger-${payeeName}`}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+          className="bg-primary hover:bg-primary text-primary-foreground gap-1.5"
           onClick={() => setOpen(true)}
         >
           <Camera className="h-4 w-4" />
@@ -280,7 +280,7 @@ export function QrPayDialog({
                                 Your Share: ₹{e.yourShare.toFixed(2)}
                               </p>
                               <p
-                                className={`text-xs font-medium ${isPaidByMe ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}
+                                className={`text-xs font-medium ${isPaidByMe ? "text-primary dark:text-primary" : "text-destructive"}`}
                               >
                                 Pending: ₹{e.remainingAmount.toFixed(2)}
                               </p>

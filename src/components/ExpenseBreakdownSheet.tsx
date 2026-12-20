@@ -165,16 +165,16 @@ export function ExpenseBreakdownSheet({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-w-md mx-auto max-h-[88vh] rounded-t-[28px] overflow-hidden flex flex-col p-0 bg-white">
+      <DrawerContent className="max-w-md mx-auto max-h-[88vh] rounded-t-[28px] overflow-hidden flex flex-col p-0 bg-card">
         {/* Header Pinned At Top */}
-        <DrawerHeader className="px-6 pt-5 pb-4 text-left border-b border-slate-100 shrink-0">
+        <DrawerHeader className="px-6 pt-5 pb-4 text-left border-b border-border shrink-0">
           <div className="flex items-center justify-between gap-3 w-full">
             <div className="min-w-0 flex-1">
-              <DrawerTitle className="font-display text-xl font-bold text-slate-900 truncate">
+              <DrawerTitle className="font-display text-xl font-bold text-foreground truncate">
                 {displayName}
               </DrawerTitle>
               {groupName && (
-                <p className="text-xs text-slate-400 font-medium mt-0.5 truncate max-w-[220px]">
+                <p className="text-xs text-muted-foreground font-medium mt-0.5 truncate max-w-[220px]">
                   {groupName}
                 </p>
               )}
@@ -196,7 +196,7 @@ export function ExpenseBreakdownSheet({
                     trigger={
                       <button
                         type="button"
-                        className="px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition-all duration-150 active:scale-[0.98] hover:scale-[1.02] hover:shadow-md animate-settle-glow flex items-center gap-1.5"
+                        className="px-4 py-1.5 rounded-full bg-destructive hover:bg-destructive/90 text-destructive-foreground font-bold text-xs shadow-xs transition-all duration-150 active:scale-[0.98] hover:shadow-md animate-settle-glow flex items-center gap-1.5"
                       >
                         <span>Pay</span>
                       </button>
@@ -213,7 +213,7 @@ export function ExpenseBreakdownSheet({
                     trigger={
                       <button
                         type="button"
-                        className="px-4 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200/80 transition-all duration-150 active:scale-[0.98] hover:scale-[1.02] hover:shadow-xs flex items-center gap-1.5"
+                        className="px-4 py-1.5 rounded-full bg-destructive/10 hover:bg-destructive/10 text-destructive font-bold text-xs border border-destructive/25 transition-all duration-150 active:scale-[0.98] hover:shadow-xs flex items-center gap-1.5"
                       >
                         <span>Paid</span>
                       </button>
@@ -227,10 +227,10 @@ export function ExpenseBreakdownSheet({
                   disabled={remindBusy || remindSent}
                   onClick={onRemind}
                   className={cn(
-                    "px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-150 active:scale-[0.98] hover:scale-[1.02] flex items-center gap-1.5",
+                    "px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-150 active:scale-[0.98] flex items-center gap-1.5",
                     remindSent
-                      ? "bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default"
-                      : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs hover:shadow-md",
+                      ? "bg-primary/10 text-primary border border-primary/25 cursor-default"
+                      : "bg-primary hover:bg-primary text-primary-foreground shadow-xs hover:shadow-md",
                   )}
                 >
                   {remindSent ? (
@@ -250,19 +250,19 @@ export function ExpenseBreakdownSheet({
         {/* Scrollable Expense History */}
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
           <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-slate-100" />
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+            <div className="h-px flex-1 bg-secondary" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
               Since Last Settlement
             </span>
-            <div className="h-px flex-1 bg-slate-100" />
+            <div className="h-px flex-1 bg-secondary" />
           </div>
 
           {isLoading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           ) : ledgerItems.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 font-medium">
+            <div className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground font-medium">
               No new expenses since last settlement.
             </div>
           ) : (
@@ -279,8 +279,8 @@ export function ExpenseBreakdownSheet({
 
                 const isPaidByMe = item.paidBy === currentUserId;
                 const cardStyle = isPaidByMe
-                  ? "bg-emerald-50/50 border-emerald-100/80 hover:bg-emerald-100/70 hover:border-emerald-300/80"
-                  : "bg-rose-50/50 border-rose-100/80 hover:bg-rose-100/70 hover:border-rose-300/80";
+                  ? "bg-primary/10 border-primary/20 hover:bg-primary/10 hover:border-primary/20"
+                  : "bg-destructive/10 border-destructive/25 hover:bg-destructive/10 hover:border-destructive/25";
 
                 return (
                   <motion.div
@@ -293,19 +293,19 @@ export function ExpenseBreakdownSheet({
                       ease: "easeOut",
                     }}
                     className={cn(
-                      "flex items-center justify-between p-3.5 rounded-2xl border transition-all duration-150 select-none hover:-translate-y-0.5 hover:shadow-xs cursor-pointer",
+                      "flex items-center justify-between p-3.5 rounded-2xl border transition-all duration-150 select-none hover:shadow-xs cursor-pointer",
                       cardStyle,
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white border border-slate-100 text-base shadow-2xs">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-card border border-border text-base shadow-2xs">
                         {getExpenseIcon(item.cleanDescription)}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-xs sm:text-sm truncate text-slate-900">
+                        <p className="font-bold text-xs sm:text-sm truncate text-foreground">
                           {item.cleanDescription}
                         </p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mt-0.5">
+                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium mt-0.5">
                           <span>
                             {item.isSettlement
                               ? isPaidByMe
@@ -319,13 +319,13 @@ export function ExpenseBreakdownSheet({
                       </div>
                     </div>
                     <div className="text-right shrink-0 ml-3">
-                      <p className="text-[11px] text-slate-400 font-medium">
+                      <p className="text-[11px] text-muted-foreground font-medium">
                         {item.isSettlement ? "Settlement" : `Total ₹${item.amount.toFixed(2)}`}
                       </p>
                       <p
                         className={cn(
                           "text-xs sm:text-sm font-display font-bold mt-0.5",
-                          isPaidByMe ? "text-emerald-600" : "text-rose-600",
+                          isPaidByMe ? "text-primary" : "text-destructive",
                         )}
                       >
                         {item.isSettlement
@@ -341,19 +341,19 @@ export function ExpenseBreakdownSheet({
         </div>
 
         {/* Fixed Remaining Amount At Bottom */}
-        <DrawerFooter className="border-t border-slate-100 px-5 py-3.5 bg-slate-50/60 shrink-0">
+        <DrawerFooter className="border-t border-border px-5 py-3.5 bg-secondary shrink-0">
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="bg-white p-2.5 rounded-2xl border border-slate-200/70 shadow-2xs">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Expenses</p>
-              <p className="text-sm sm:text-base font-bold font-display text-slate-800 mt-0.5">
+            <div className="bg-card p-2.5 rounded-2xl border border-border shadow-2xs">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Expenses</p>
+              <p className="text-sm sm:text-base font-bold font-display text-foreground mt-0.5">
                 {expensesCount}
               </p>
             </div>
-            <div className="bg-white p-2.5 rounded-2xl border border-slate-200/70 shadow-2xs">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="bg-card p-2.5 rounded-2xl border border-border shadow-2xs">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Total Shared
               </p>
-              <p className="text-sm sm:text-base font-bold font-display text-slate-800 mt-0.5">
+              <p className="text-sm sm:text-base font-bold font-display text-foreground mt-0.5">
                 ₹{totalShared.toFixed(2)}
               </p>
             </div>
@@ -361,14 +361,14 @@ export function ExpenseBreakdownSheet({
               className={cn(
                 "p-2.5 rounded-2xl border shadow-2xs",
                 negative
-                  ? "bg-rose-50 border-rose-200 text-rose-700"
-                  : "bg-emerald-50 border-emerald-200 text-emerald-700",
+                  ? "bg-destructive/10 border-destructive/25 text-destructive"
+                  : "bg-primary/10 border-primary/25 text-primary",
               )}
             >
               <p
                 className={cn(
                   "text-[10px] font-bold uppercase tracking-wider",
-                  negative ? "text-rose-500" : "text-emerald-600",
+                  negative ? "text-destructive" : "text-primary",
                 )}
               >
                 Remaining
@@ -376,7 +376,7 @@ export function ExpenseBreakdownSheet({
               <p
                 className={cn(
                   "text-sm sm:text-base font-bold font-display mt-0.5",
-                  negative ? "text-rose-600" : "text-emerald-600",
+                  negative ? "text-destructive" : "text-primary",
                 )}
               >
                 ₹{balanceAmount.toFixed(2)}

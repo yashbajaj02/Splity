@@ -1,3 +1,4 @@
+import { MotionReveal } from "@/components/MotionReveal";
 import { useState, memo, useMemo, useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,6 +49,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import type { AppNotification, Profile, Expense } from "@/lib/app-types";
 import { Button } from "@/components/ui/button";
 import { CountUpCurrency } from "@/components/CountUpCurrency";
+import { ElasticPill } from "@/components/ElasticPill";
+import { formatCurrency } from "@/lib/debt";
 import { ActivityDetailsSheet } from "@/components/ActivityDetailsSheet";
 import { ExpenseDetailsModal } from "@/components/ExpenseDetailsModal";
 import { PaymentDetailsModal } from "@/components/PaymentDetailsModal";
@@ -186,6 +189,7 @@ function ActivityPage() {
     queryClient.invalidateQueries({ queryKey: ["friend-requests", userId] });
     queryClient.invalidateQueries({ queryKey: ["friends", userId] });
     queryClient.invalidateQueries({ queryKey: ["my-groups", userId] });
+    queryClient.invalidateQueries({ queryKey: ["my-expenses", userId] });
     queryClient.invalidateQueries({ queryKey: ["settle", userId] });
   };
 
@@ -456,14 +460,14 @@ function ActivityPage() {
   const isError = notifQuery.isError || expensesQuery.isError;
 
   return (
-    <div className="space-y-4">
+    <div className="activity-page">
       {/* Top Bar: Title & Subtitle on left, Actions & Filter button on right */}
-      <div className="flex items-start justify-between pt-1">
+      <div className="activity-heading">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
             Activity
           </h1>
-          <p className="text-xs text-slate-400 font-medium mt-0.5">
+          <p className="text-sm text-muted-foreground mt-1">
             Your shared expenses & settlements
           </p>
         </div>
@@ -476,10 +480,10 @@ function ActivityPage() {
                   type="button"
                   disabled={markAllRead.isPending}
                   onClick={() => markAllRead.mutate()}
-                  className="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50"
+                  className="px-2.5 py-1.5 rounded-full bg-secondary hover:bg-secondary text-foreground text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50"
                   title="Mark all notifications as read"
                 >
-                  <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCheck className="w-3.5 h-3.5 text-primary" />
                   <span className="hidden sm:inline">Mark read</span>
                 </button>
               )}
@@ -487,10 +491,10 @@ function ActivityPage() {
                 type="button"
                 disabled={dismissAll.isPending}
                 onClick={() => dismissAll.mutate()}
-                className="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50"
+                className="px-2.5 py-1.5 rounded-full bg-secondary hover:bg-secondary text-foreground text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50"
                 title="Dismiss all notifications"
               >
-                <X className="w-3.5 h-3.5 text-slate-500" />
+                <X className="w-3.5 h-3.5 text-muted-foreground" />
                 <span className="hidden sm:inline">Dismiss all</span>
               </button>
             </div>
@@ -503,88 +507,51 @@ function ActivityPage() {
             className={cn(
               "w-10 h-10 rounded-2xl flex items-center justify-center transition-all relative border",
               isFilterActive
-                ? "bg-emerald-50 border-emerald-300 text-emerald-700 shadow-xs"
-                : "bg-slate-100/80 border-slate-200/50 text-slate-600 hover:bg-slate-200/70",
+                ? "bg-primary/10 border-primary/25 text-primary shadow-xs"
+                : "bg-secondary border-border text-muted-foreground hover:bg-secondary",
             )}
             aria-label="Filter activity"
           >
             <Filter className="w-4 h-4 stroke-[2.2]" />
             {isFilterActive && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-600 ring-2 ring-white" />
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary ring-2 ring-background" />
             )}
           </button>
         </div>
       </div>
 
-      {/* Type Filter Pills (All / Expenses / Settlements / Friend Requests) */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        <button
-          type="button"
-          onClick={() => setTypeFilter("all")}
-          className={cn(
-            "rounded-full px-5 py-2 text-xs font-semibold transition-all shrink-0",
-            typeFilter === "all"
-              ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-600/25"
-              : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70",
-          )}
-        >
-          All
-        </button>
-        <button
-          type="button"
-          onClick={() => setTypeFilter("expenses")}
-          className={cn(
-            "rounded-full px-5 py-2 text-xs font-semibold transition-all shrink-0",
-            typeFilter === "expenses"
-              ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-600/25"
-              : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70",
-          )}
-        >
-          Expenses
-        </button>
-        <button
-          type="button"
-          onClick={() => setTypeFilter("settlements")}
-          className={cn(
-            "rounded-full px-5 py-2 text-xs font-semibold transition-all shrink-0",
-            typeFilter === "settlements"
-              ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-600/25"
-              : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70",
-          )}
-        >
-          Settlements
-        </button>
-        <button
-          type="button"
-          onClick={() => setTypeFilter("friend_requests")}
-          className={cn(
-            "rounded-full px-4 py-2 text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5",
-            typeFilter === "friend_requests"
-              ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-600/25"
-              : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70",
-          )}
-        >
-          <span>Friend Requests</span>
-          {pendingFriendRequests.length > 0 && (
-            <span
-              className={cn(
-                "flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold",
-                typeFilter === "friend_requests"
-                  ? "bg-white text-emerald-700"
-                  : "bg-rose-500 text-white",
+      {/* Type filters */}
+      <div className="activity-filter-shell">
+        <div className="activity-filter-bar relative isolate" role="group" aria-label="Filter activity by type">
+          <ElasticPill activeKey={typeFilter} className="bg-primary" radius={9999} />
+          {([
+            ["all", "All"],
+            ["expenses", "Expenses"],
+            ["settlements", "Settlements"],
+            ["friend_requests", "Friend Requests"],
+          ] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={typeFilter === value}
+              data-pill-active={typeFilter === value ? "true" : undefined}
+              onClick={() => setTypeFilter(value)}
+              className={cn("activity-filter-pill relative",
+                typeFilter === value ? "text-primary-foreground" : "text-muted-foreground")}>
+              {label}
+              {value === "friend_requests" && pendingFriendRequests.length > 0 && (
+                <span className={cn("activity-filter-count",
+                  typeFilter === value ? "bg-primary-foreground/15" : "bg-destructive text-destructive-foreground")}>
+                  {pendingFriendRequests.length}
+                </span>
               )}
-            >
-              {pendingFriendRequests.length}
-            </span>
-          )}
-        </button>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Screen 3 in Mockup: Active Date Filter Badge */}
       {datePreset !== "all" && (
-        <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-emerald-50/90 border border-emerald-200/80 text-emerald-900 text-xs font-semibold shadow-2xs">
+        <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-primary/10 border border-primary/20 text-primary text-xs font-semibold shadow-2xs">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-emerald-600" />
+            <Calendar className="w-4 h-4 text-primary" />
             <span>{dateLabel}</span>
           </div>
           <button
@@ -594,7 +561,7 @@ function ActivityPage() {
               setCustomFrom("");
               setCustomTo("");
             }}
-            className="p-1 hover:bg-emerald-100/80 rounded-lg text-emerald-700 transition-colors"
+            className="p-1 hover:bg-primary/10 rounded-lg text-primary transition-colors"
             aria-label="Clear date filter"
           >
             <X className="w-3.5 h-3.5" />
@@ -606,7 +573,7 @@ function ActivityPage() {
       {isLoading && unifiedActivity.length === 0 ? (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3.5 p-4 rounded-2xl bg-white border border-slate-100" style={{ "--stagger": i } as React.CSSProperties}>
+            <div key={i} className="flex items-center gap-3.5 p-4 rounded-2xl bg-card border border-border" style={{ "--stagger": i } as React.CSSProperties}>
               <div className="w-11 h-11 rounded-2xl skeleton-shimmer shrink-0" />
               <div className="flex-1 space-y-2">
                 <div className="h-3.5 w-3/5 rounded-lg skeleton-shimmer" />
@@ -617,8 +584,8 @@ function ActivityPage() {
           ))}
         </div>
       ) : isError ? (
-        <div className="rounded-2xl bg-white border border-slate-100 p-8 text-center">
-          <p className="text-sm font-semibold text-slate-800">Activity could not load</p>
+        <div className="rounded-2xl bg-card border border-border p-8 text-center">
+          <p className="text-sm font-semibold text-foreground">Activity could not load</p>
           <Button
             className="mt-4"
             size="sm"
@@ -632,9 +599,9 @@ function ActivityPage() {
           </Button>
         </div>
       ) : filteredActivity.length === 0 ? (
-        <div className="rounded-2xl bg-white border border-slate-100 p-8 text-center">
-          <p className="text-sm font-semibold text-slate-800">No activity found</p>
-          <p className="text-xs text-slate-400 mt-1">
+        <div className="rounded-2xl bg-card border border-border p-8 text-center">
+          <p className="text-sm font-semibold text-foreground">No activity found</p>
+          <p className="text-xs text-muted-foreground mt-1">
             {datePreset === "all" && typeFilter === "all"
               ? "Transactions will show up here"
               : "Try adjusting your filters"}
@@ -643,7 +610,7 @@ function ActivityPage() {
       ) : (
         <div className="space-y-4">
           {groupedActivity.today.length > 0 && (
-            <ActivitySection
+            <MotionReveal><ActivitySection
               sectionType="today"
               items={groupedActivity.today}
               userId={userId}
@@ -653,11 +620,11 @@ function ActivityPage() {
               respondFriend={respondFriend}
               dismiss={dismiss}
               markRead={markRead}
-            />
+            /></MotionReveal>
           )}
 
           {groupedActivity.yesterday.length > 0 && (
-            <ActivitySection
+            <MotionReveal><ActivitySection
               sectionType="yesterday"
               items={groupedActivity.yesterday}
               userId={userId}
@@ -667,11 +634,11 @@ function ActivityPage() {
               respondFriend={respondFriend}
               dismiss={dismiss}
               markRead={markRead}
-            />
+            /></MotionReveal>
           )}
 
           {groupedActivity.earlier.length > 0 && (
-            <ActivitySection
+            <MotionReveal><ActivitySection
               sectionType="earlier"
               items={groupedActivity.earlier}
               userId={userId}
@@ -681,7 +648,7 @@ function ActivityPage() {
               respondFriend={respondFriend}
               dismiss={dismiss}
               markRead={markRead}
-            />
+            /></MotionReveal>
           )}
         </div>
       )}
@@ -745,24 +712,24 @@ function FriendRequestsModal({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-slate-100 shadow-2xl bg-white max-h-[85vh] flex flex-col">
+ <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
         <div className="pt-3 pb-1">
-          <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto" />
+          <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
         </div>
 
-        <DialogHeader className="px-5 py-3 border-b border-slate-100 shrink-0">
-          <DialogTitle className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
+        <DialogHeader className="px-5 py-3 border-b border-border shrink-0">
+          <DialogTitle className="font-display text-lg font-bold text-foreground flex items-center gap-2">
             Friend Requests
-            <span className="text-emerald-600 text-base">({requests.length})</span>
+            <span className="text-primary text-base">({requests.length})</span>
           </DialogTitle>
         </DialogHeader>
 
         <div className="p-4 space-y-3 overflow-y-auto flex-1">
           {requests.length === 0 ? (
             <div className="py-10 text-center px-4">
-              <UserPlus className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
-              <p className="text-sm font-semibold text-slate-700">No pending friend requests</p>
-              <p className="text-xs text-slate-400 mt-1">When someone sends you a friend request, it will appear here.</p>
+              <UserPlus className="w-10 h-10 text-muted-foreground mx-auto mb-2.5" />
+              <p className="text-sm font-semibold text-foreground">No pending friend requests</p>
+              <p className="text-xs text-muted-foreground mt-1">When someone sends you a friend request, it will appear here.</p>
             </div>
           ) : (
             requests.map((req) => {
@@ -772,17 +739,17 @@ function FriendRequestsModal({
               const initials = getInitials(name, "U");
 
               return (
-                <div key={req.id} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <div key={req.id} className="flex items-center justify-between p-3 rounded-2xl bg-secondary border border-border">
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar className="h-10 w-10 shrink-0 shadow-2xs">
                       <AvatarImage src={sender?.avatar_url || undefined} alt={name} />
-                      <AvatarFallback className="bg-emerald-50 text-emerald-700 font-bold text-xs">
+                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
                         {initials}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-800 truncate">{name}</p>
-                      {uname && <p className="text-[10px] text-slate-400 truncate">{uname}</p>}
+                      <p className="text-xs font-bold text-foreground truncate">{name}</p>
+                      {uname && <p className="text-[10px] text-muted-foreground truncate">{uname}</p>}
                     </div>
                   </div>
 
@@ -791,7 +758,7 @@ function FriendRequestsModal({
                       type="button"
                       disabled={busy}
                       onClick={() => onAccept(req)}
-                      className="h-11 px-4 rounded-2xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                      className="h-11 px-4 rounded-2xl bg-card border border-border hover:bg-secondary text-foreground font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Accept</span>
@@ -800,7 +767,7 @@ function FriendRequestsModal({
                       type="button"
                       disabled={busy}
                       onClick={() => onDecline(req)}
-                      className="h-11 px-4 rounded-2xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                      className="h-11 px-4 rounded-2xl bg-card border border-border hover:bg-secondary text-foreground font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -839,36 +806,27 @@ function ActivitySection({
   return (
     <div className="space-y-2">
       {sectionType === "today" ? (
-        <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 uppercase tracking-widest px-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-badge-pulse" />
+        <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-primary uppercase tracking-widest px-1">
+ <span className="w-1.5 h-1.5 rounded-full bg-primary " />
           TODAY
         </h3>
       ) : sectionType === "yesterday" ? (
-        <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+        <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" />
           YESTERDAY
         </h3>
       ) : (
-        <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+        <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" />
           EARLIER
         </h3>
       )}
 
-      <div className="space-y-2">
-        {items.map((item, index) => {
+ <div className="apple-inset-group">
+        {items.map((item) => {
           if (item.type === "notification") {
             return (
-              <motion.div
-                key={item.id}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.3,
-                  delay: Math.min(index * 0.05, 0.35),
-                  ease: [0.25, 1, 0.5, 1],
-                }}
-              >
+ <div key={item.id} className="inset-row ui-content-enter">
                 <NotificationCard
                   notification={item.notification}
                   senderProfile={
@@ -921,20 +879,11 @@ function ActivitySection({
                   onMarkRead={() => markRead.mutate(item.notification.id)}
                   busy={respond.isPending || respondFriend.isPending || dismiss.isPending || markRead.isPending}
                 />
-              </motion.div>
+              </div>
             );
           } else {
             return (
-              <motion.div
-                key={item.id}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.3,
-                  delay: Math.min(index * 0.05, 0.35),
-                  ease: [0.25, 1, 0.5, 1],
-                }}
-              >
+ <div key={item.id} className="inset-row ui-content-enter">
                 <ActivityExpenseCard
                   expense={item.expense}
                   currentUserId={userId}
@@ -943,7 +892,7 @@ function ActivitySection({
                     item.expense.created_by ? profileMap.get(item.expense.created_by) : undefined
                   }
                 />
-              </motion.div>
+              </div>
             );
           }
         })}
@@ -1025,31 +974,31 @@ function ActivityFilterModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-0 gap-0 max-w-sm rounded-[28px] overflow-hidden border-slate-100 shadow-2xl bg-white">
+ <DialogContent className="p-0 gap-0 max-w-sm rounded-[28px] overflow-hidden border-border bg-card">
         {/* Top Handle Bar */}
         <div className="pt-3 pb-1">
-          <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto" />
+          <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
         </div>
 
         {/* Modal Header */}
         <div className="px-6 py-2.5 flex items-center justify-between">
-          <DialogTitle className="font-display text-lg font-bold text-slate-900">
+          <DialogTitle className="font-display text-lg font-bold text-foreground">
             Filter Activity
           </DialogTitle>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors"
+            className="w-8 h-8 rounded-full bg-secondary hover:bg-secondary flex items-center justify-center text-muted-foreground transition-colors"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-6 py-3 space-y-5 max-h-[68vh] overflow-y-auto">
+        <div className="px-6 py-3 space-y-5 flex-1 min-h-0 overflow-y-auto">
           {/* Section 1: Activity Type Filter (3 clean cards) */}
           <div>
-            <h3 className="text-xs font-bold text-slate-900 mb-2.5">
+            <h3 className="text-xs font-bold text-foreground mb-2.5">
               Activity Type
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -1060,16 +1009,16 @@ function ActivityFilterModal({
                 className={cn(
                   "p-3 rounded-2xl flex flex-col items-center justify-center transition-all relative border",
                   draftType === "all"
-                    ? "bg-emerald-50/80 border-emerald-500/50 shadow-xs"
-                    : "bg-white border-slate-100 hover:bg-slate-50/70",
+                    ? "bg-primary/10 border-primary/50 shadow-xs"
+                    : "bg-card border-border hover:bg-secondary",
                 )}
               >
-                <div className="w-9 h-9 rounded-full bg-emerald-100/70 text-emerald-700 flex items-center justify-center mb-1.5">
+                <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-1.5">
                   <IndianRupee className="w-4 h-4 stroke-[2.5]" />
                 </div>
-                <span className="text-xs font-bold text-slate-800">All</span>
+                <span className="text-xs font-bold text-foreground">All</span>
                 {draftType === "all" && (
-                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                     <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </div>
                 )}
@@ -1082,16 +1031,16 @@ function ActivityFilterModal({
                 className={cn(
                   "p-3 rounded-2xl flex flex-col items-center justify-center transition-all relative border",
                   draftType === "expenses"
-                    ? "bg-emerald-50/80 border-emerald-500/50 shadow-xs"
-                    : "bg-white border-slate-100 hover:bg-slate-50/70",
+                    ? "bg-primary/10 border-primary/50 shadow-xs"
+                    : "bg-card border-border hover:bg-secondary",
                 )}
               >
-                <div className="w-9 h-9 rounded-full bg-rose-100/70 text-rose-600 flex items-center justify-center mb-1.5">
+                <div className="w-9 h-9 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-1.5">
                   <Receipt className="w-4 h-4 stroke-[2.2]" />
                 </div>
-                <span className="text-xs font-bold text-slate-800">Expenses</span>
+                <span className="text-xs font-bold text-foreground">Expenses</span>
                 {draftType === "expenses" && (
-                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                     <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </div>
                 )}
@@ -1104,16 +1053,16 @@ function ActivityFilterModal({
                 className={cn(
                   "p-3 rounded-2xl flex flex-col items-center justify-center transition-all relative border",
                   draftType === "settlements"
-                    ? "bg-emerald-50/80 border-emerald-500/50 shadow-xs"
-                    : "bg-white border-slate-100 hover:bg-slate-50/70",
+                    ? "bg-primary/10 border-primary/50 shadow-xs"
+                    : "bg-card border-border hover:bg-secondary",
                 )}
               >
-                <div className="w-9 h-9 rounded-full bg-purple-100/70 text-purple-600 flex items-center justify-center mb-1.5">
+                <div className="w-9 h-9 rounded-full bg-[color-mix(in_srgb,#A991E4_18%,transparent)] text-[#A991E4] flex items-center justify-center mb-1.5">
                   <Handshake className="w-4 h-4 stroke-[2.2]" />
                 </div>
-                <span className="text-xs font-bold text-slate-800">Settlements</span>
+                <span className="text-xs font-bold text-foreground">Settlements</span>
                 {draftType === "settlements" && (
-                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                     <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </div>
                 )}
@@ -1126,16 +1075,16 @@ function ActivityFilterModal({
                 className={cn(
                   "p-3 rounded-2xl flex flex-col items-center justify-center transition-all relative border",
                   draftType === "friend_requests"
-                    ? "bg-emerald-50/80 border-emerald-500/50 shadow-xs"
-                    : "bg-white border-slate-100 hover:bg-slate-50/70",
+                    ? "bg-primary/10 border-primary/50 shadow-xs"
+                    : "bg-card border-border hover:bg-secondary",
                 )}
               >
-                <div className="w-9 h-9 rounded-full bg-sky-100/70 text-sky-600 flex items-center justify-center mb-1.5">
+                <div className="w-9 h-9 rounded-full bg-[color-mix(in_srgb,#69B6D6_18%,transparent)] text-[#69B6D6] flex items-center justify-center mb-1.5">
                   <UserPlus className="w-4 h-4 stroke-[2.2]" />
                 </div>
-                <span className="text-xs font-bold text-slate-800">Friends</span>
+                <span className="text-xs font-bold text-foreground">Friends</span>
                 {draftType === "friend_requests" && (
-                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <div className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                     <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </div>
                 )}
@@ -1145,7 +1094,7 @@ function ActivityFilterModal({
 
           {/* Section 2: Date Range Filter */}
           <div>
-            <h3 className="text-xs font-bold text-slate-900 mb-2.5">
+            <h3 className="text-xs font-bold text-foreground mb-2.5">
               Date Range
             </h3>
             <div className="space-y-2">
@@ -1159,8 +1108,8 @@ function ActivityFilterModal({
                     className={cn(
                       "w-full flex items-center justify-between p-3 rounded-2xl border text-left transition-all",
                       isSelected
-                        ? "bg-emerald-50/70 border-emerald-300 shadow-2xs"
-                        : "bg-white border-slate-100 hover:bg-slate-50/70",
+                        ? "bg-primary/10 border-primary/25 shadow-2xs"
+                        : "bg-card border-border hover:bg-secondary",
                     )}
                   >
                     <div className="flex items-center gap-3">
@@ -1168,8 +1117,8 @@ function ActivityFilterModal({
                         className={cn(
                           "w-9 h-9 rounded-xl flex items-center justify-center shrink-0",
                           p.isInfinity
-                            ? "bg-emerald-100/70 text-emerald-700"
-                            : "bg-slate-100 text-slate-600",
+                            ? "bg-primary/10 text-primary"
+                            : "bg-secondary text-muted-foreground",
                         )}
                       >
                         {p.isInfinity ? (
@@ -1179,17 +1128,17 @@ function ActivityFilterModal({
                         )}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-slate-900 leading-tight">
+                        <p className="text-xs font-bold text-foreground leading-tight">
                           {p.label}
                         </p>
-                        <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
                           {p.sub}
                         </p>
                       </div>
                     </div>
 
                     {isSelected && (
-                      <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                      <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                         <Check className="w-3 h-3 stroke-[3]" />
                       </div>
                     )}
@@ -1198,23 +1147,23 @@ function ActivityFilterModal({
               })}
 
               {draftPreset === "custom" && (
-                <div className="grid grid-cols-2 gap-2 p-3 bg-slate-50 rounded-2xl border border-slate-100 mt-2">
+                <div className="grid grid-cols-2 gap-2 p-3 bg-secondary rounded-2xl border border-border mt-2">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-500">From</label>
+                    <label className="text-[10px] font-bold text-muted-foreground">From</label>
                     <input
                       type="date"
                       value={customFrom}
                       onChange={(e) => onCustomFromChange(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-xs text-slate-800 outline-none mt-1"
+                      className="w-full bg-card border border-border rounded-xl px-2 py-1.5 text-xs text-foreground outline-none mt-1"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-500">To</label>
+                    <label className="text-[10px] font-bold text-muted-foreground">To</label>
                     <input
                       type="date"
                       value={customTo}
                       onChange={(e) => onCustomToChange(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-xs text-slate-800 outline-none mt-1"
+                      className="w-full bg-card border border-border rounded-xl px-2 py-1.5 text-xs text-foreground outline-none mt-1"
                     />
                   </div>
                 </div>
@@ -1224,11 +1173,11 @@ function ActivityFilterModal({
         </div>
 
         {/* Modal Footer: Apply Filters Button */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/50">
+        <div className="p-4 border-t border-border bg-secondary">
           <button
             type="button"
             onClick={handleApply}
-            className="w-full h-12 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+ className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
           >
             <Filter className="w-4 h-4" />
             <span>Apply Filters</span>
@@ -1240,54 +1189,13 @@ function ActivityFilterModal({
 }
 
 function ActivityMotionCard({
-  children,
-  onClick,
-  className,
+  children, onClick, className,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   className?: string;
 }) {
-  const [tilt, setTilt] = useState({ x: 0, y: 0, active: false });
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (typeof window !== "undefined" && window.matchMedia("(hover: none)").matches) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({
-      x: -py * 4,
-      y: px * 4,
-      active: true,
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setTilt({ x: 0, y: 0, active: false });
-  };
-
-  return (
-    <div
-      onClick={onClick}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        transform: tilt.active
-          ? `perspective(800px) rotateX(${tilt.x.toFixed(2)}deg) rotateY(${tilt.y.toFixed(2)}deg) translateY(-2.5px)`
-          : "perspective(800px) rotateX(0deg) rotateY(0deg) translateY(0px)",
-        transition: tilt.active
-          ? "transform 0.12s ease-out, box-shadow 0.2s ease-out"
-          : "transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s ease-out",
-        transformStyle: "preserve-3d",
-      }}
-      className={cn(
-        "will-change-transform select-none cursor-pointer transition-shadow duration-200 hover:shadow-md",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
+ return <div onClick={onClick} className={cn("cursor-pointer transition-colors hover:bg-[var(--surface-hover)]", className)}>{children}</div>;
 }
 
 const ActivityExpenseCard = memo(function ActivityExpenseCard({
@@ -1348,12 +1256,12 @@ const ActivityExpenseCard = memo(function ActivityExpenseCard({
       <ActivityMotionCard
         onClick={() => setDetailsOpen(true)}
         className={cn(
-          "flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border card-hover",
+          "flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border",
           isSettlement
             ? isOutgoing
-              ? "bg-rose-50 border-rose-100/80 shadow-[0_2px_8px_rgba(239,68,68,0.08)]"
-              : "bg-emerald-50 border-emerald-100/80 shadow-[0_2px_8px_rgba(16,185,129,0.08)]"
-            : "bg-white border-slate-100/90 shadow-[0_2px_8px_rgba(0,0,0,0.03)]",
+              ? "bg-destructive/10 border-destructive/25"
+              : "bg-primary/10 border-primary/20"
+            : "bg-card border-border",
         )}
       >
         <div className="flex items-center gap-3.5 min-w-0">
@@ -1363,8 +1271,8 @@ const ActivityExpenseCard = memo(function ActivityExpenseCard({
               className={cn(
                 "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border",
                 isOutgoing
-                  ? "bg-rose-100 text-rose-600 border-rose-200/60"
-                  : "bg-emerald-100 text-emerald-700 border-emerald-200/60",
+                  ? "bg-destructive/10 text-destructive border-destructive/25"
+                  : "bg-primary/10 text-primary border-primary/20",
               )}
             >
               {isOutgoing ? (
@@ -1378,10 +1286,10 @@ const ActivityExpenseCard = memo(function ActivityExpenseCard({
           )}
 
           <div className="min-w-0">
-            <p className="font-display font-bold text-sm text-slate-900 truncate">
+            <p className="font-display font-bold text-sm text-foreground truncate">
               {title}
             </p>
-            <p className="text-xs text-slate-400 font-medium truncate mt-0.5">
+            <p className="text-xs text-muted-foreground font-medium truncate mt-0.5">
               {subtitle}
             </p>
           </div>
@@ -1394,8 +1302,8 @@ const ActivityExpenseCard = memo(function ActivityExpenseCard({
               className={cn(
                 "px-2 py-0.5 rounded-md text-[10px] font-bold border",
                 isOutgoing
-                  ? "bg-rose-50 text-rose-500 border-rose-100/70"
-                  : "bg-emerald-50 text-emerald-700 border-emerald-100/70",
+                  ? "bg-destructive/10 text-destructive border-destructive/25"
+                  : "bg-primary/10 text-primary border-primary/20",
               )}
             >
               {badgeText}
@@ -1405,14 +1313,14 @@ const ActivityExpenseCard = memo(function ActivityExpenseCard({
             className={cn(
               "font-display font-bold text-sm sm:text-base",
               isOutgoing
-                ? "text-rose-500"
+                ? "text-destructive"
                 : isIncoming || isPayer
-                  ? "text-emerald-600"
-                  : "text-slate-900",
+                  ? "text-primary"
+                  : "text-foreground",
             )}
           >
-            {isOutgoing ? "-₹" : isIncoming ? "+₹" : "₹"}
-            {Number(expense.amount).toFixed(2)}
+            {isOutgoing ? "−" : isIncoming ? "+" : ""}
+            {formatCurrency(Number(expense.amount))}
           </p>
         </div>
       </ActivityMotionCard>
@@ -1535,7 +1443,7 @@ const NotificationCard = memo(function NotificationCard({
         {senderProfile?.avatar_url ? (
           <Avatar className="h-10 w-10 shrink-0 rounded-2xl shadow-2xs">
             <AvatarImage src={senderProfile.avatar_url} alt={cardDisplayName} />
-            <AvatarFallback className="rounded-2xl bg-emerald-50 text-emerald-700 font-bold text-xs">
+            <AvatarFallback className="rounded-2xl bg-primary/10 text-primary font-bold text-xs">
               {getInitials(cardDisplayName, "U")}
             </AvatarFallback>
           </Avatar>
@@ -1545,7 +1453,7 @@ const NotificationCard = memo(function NotificationCard({
               "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
               isInvite || isFriendRequest
                 ? "bg-secondary text-primary"
-                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                : "bg-emerald-500/10 text-primary dark:text-primary",
             )}
           >
             {isInvite || isFriendRequest ? <UserPlus className="h-5 w-5" /> : <HandCoins className="h-5 w-5" />}
@@ -1571,7 +1479,7 @@ const NotificationCard = memo(function NotificationCard({
                 type="button"
                 onClick={onAccept}
                 disabled={busy}
-                className="h-11 px-4 rounded-2xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                className="h-11 px-4 rounded-2xl bg-card border border-border hover:bg-secondary text-foreground font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
               >
                 <Check className="mr-1 h-4 w-4" /> Accept
               </button>
@@ -1579,7 +1487,7 @@ const NotificationCard = memo(function NotificationCard({
                 type="button"
                 onClick={onDecline}
                 disabled={busy}
-                className="h-11 px-4 rounded-2xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                className="h-11 px-4 rounded-2xl bg-card border border-border hover:bg-secondary text-foreground font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
               >
                 <X className="mr-1 h-4 w-4" /> Decline
               </button>
@@ -1591,7 +1499,7 @@ const NotificationCard = memo(function NotificationCard({
                   type="button"
                   onClick={onMarkRead}
                   disabled={busy}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1 transition-colors disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-primary bg-primary/10 hover:bg-primary/10 flex items-center gap-1 transition-colors disabled:opacity-50"
                   title="Mark as read"
                 >
                   <Check className="w-3 h-3" /> Mark read
@@ -1601,7 +1509,7 @@ const NotificationCard = memo(function NotificationCard({
                 type="button"
                 onClick={onDismiss}
                 disabled={busy}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 bg-slate-100 hover:bg-slate-200 flex items-center gap-1 transition-colors disabled:opacity-50"
+                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-muted-foreground bg-secondary hover:bg-secondary flex items-center gap-1 transition-colors disabled:opacity-50"
                 title="Dismiss"
               >
                 <X className="w-3 h-3" /> Dismiss

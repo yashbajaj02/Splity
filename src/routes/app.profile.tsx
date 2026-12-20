@@ -20,12 +20,22 @@ import {
   X,
   UserMinus,
   Plus,
+  Gauge,
+  Zap,
   Sparkles,
-  Trash2,
-  ImagePlus,
+  Sun, Moon, Monitor,
   type LucideIcon,
 } from "lucide-react";
 import { useState, useCallback, useRef, useEffect } from "react";
+import {
+  detectLowPowerOrReduced,
+  setMotionMode,
+  useMotionMode,
+  useResolvedMotionMode,
+  type MotionMode,
+} from "@/hooks/use-ambient-preference";
+import { useThemePreference, setThemePreference } from "@/hooks/use-theme";
+import { ElasticPill } from "@/components/ElasticPill";
 import { useAuth } from "@/hooks/use-auth";
 import {
   getProfile,
@@ -36,7 +46,6 @@ import {
   getFriendRequestStatus,
   removeFriend,
   searchUsersByName,
-  uploadToCloudinary,
   updateProfile,
   getCleanExpenseDescription,
   isSettlementExpense,
@@ -44,6 +53,7 @@ import {
 import { getInitials, cn } from "@/lib/utils";
 import { ProfileForm } from "@/components/ProfileForm";
 import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
+import { AvatarPickerDialog, defaultLogo, defaultGroupAvatar } from "@/components/AvatarPickerDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,11 +64,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-} from "@/components/ui/popover";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -167,37 +172,37 @@ function AddFriendModal({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-slate-100 shadow-2xl bg-white">
-        <div className="pt-3 pb-1"><div className="w-10 h-1 bg-slate-200 rounded-full mx-auto" /></div>
-        <div className="px-5 py-3 flex items-center justify-between border-b border-slate-100">
-          <DialogTitle className="font-display text-lg font-bold text-slate-900">Add Friend</DialogTitle>
-          <button type="button" onClick={() => handleClose(false)} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors" aria-label="Close">
+ <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card">
+        <div className="pt-3 pb-1"><div className="w-10 h-1 bg-secondary rounded-full mx-auto" /></div>
+        <div className="px-5 py-3 flex items-center justify-between border-b border-border">
+          <DialogTitle className="font-display text-lg font-bold text-foreground">Add Friend</DialogTitle>
+          <button type="button" onClick={() => handleClose(false)} className="w-8 h-8 rounded-full bg-secondary hover:bg-secondary flex items-center justify-center text-muted-foreground transition-colors" aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="px-5 pt-4 pb-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
               type="text" value={query} onChange={(e) => handleSearch(e.target.value)}
               placeholder="Search by name or username..."
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 transition-all"
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-border bg-secondary text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-primary/25 transition-all"
               autoFocus
             />
-            {searching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-500 animate-spin" />}
+            {searching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />}
           </div>
         </div>
         <div className="px-5 pb-5 min-h-[140px] max-h-[55vh] overflow-y-auto">
           {!query.trim() ? (
             <div className="pt-6 text-center">
-              <UserPlus className="w-10 h-10 text-slate-200 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-slate-400">Find your friends</p>
-              <p className="text-xs text-slate-300 mt-0.5">Type a name or @username to search</p>
+              <UserPlus className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm font-semibold text-muted-foreground">Find your friends</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Type a name or @username to search</p>
             </div>
           ) : !searching && results.length === 0 ? (
             <div className="pt-6 text-center">
-              <p className="text-sm font-semibold text-slate-500">No users found</p>
-              <p className="text-xs text-slate-400 mt-0.5">Try a different name or username</p>
+              <p className="text-sm font-semibold text-muted-foreground">No users found</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Try a different name or username</p>
             </div>
           ) : (
             <div className="space-y-1 pt-1">
@@ -208,24 +213,24 @@ function AddFriendModal({
                 const status = statuses[user.id] ?? "none";
                 const isSending = sending[user.id] ?? false;
                 return (
-                  <div key={user.id} className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-slate-50 transition-colors">
+                  <div key={user.id} className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-secondary transition-colors">
                     <Avatar className="h-10 w-10 shrink-0">
                       <AvatarImage src={user.avatar_url || undefined} alt={name} />
-                      <AvatarFallback className="bg-emerald-50 text-emerald-700 font-bold text-sm">{initials}</AvatarFallback>
+                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">{initials}</AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-slate-800 truncate">{name}</p>
-                      {uname && <p className="text-[11px] text-slate-400">{uname}</p>}
+                      <p className="text-sm font-semibold text-foreground truncate">{name}</p>
+                      {uname && <p className="text-[11px] text-muted-foreground">{uname}</p>}
                     </div>
                     {status === "friends" ? (
-                      <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold"><Check className="w-3 h-3" /> Friends</span>
+                      <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold"><Check className="w-3 h-3" /> Friends</span>
                     ) : status === "pending_sent" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[11px] font-bold">Sent</span>
+                      <span className="px-2.5 py-1 rounded-full bg-secondary text-muted-foreground text-[11px] font-bold">Sent</span>
                     ) : status === "pending_received" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold">Respond ↑</span>
+                      <span className="px-2.5 py-1 rounded-full bg-warning/10 text-warning text-[11px] font-bold">Respond ↑</span>
                     ) : (
                       <button type="button" disabled={isSending} onClick={() => handleAdd(user.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-all active:scale-95 disabled:opacity-50">
+ className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 disabled:opacity-50">
                         {isSending ? <Loader2 className="w-3 h-3 animate-spin" /> : <UserPlus className="w-3 h-3" />}
                         Add
                       </button>
@@ -257,67 +262,25 @@ function ProfilePage() {
   const [friendsListOpen, setFriendsListOpen] = useState(false);
   const [groupsListOpen, setGroupsListOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
-  const handleRemoveAvatar = async () => {
-    setIsUploadingAvatar(true);
-    setAvatarMenuOpen(false);
-    try {
-      await updateProfile(userId, { avatar_url: null });
-      await queryClient.invalidateQueries({ queryKey: ["profile", userId] });
-      toast.success("Profile photo removed.");
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to remove profile photo");
-    } finally {
-      setIsUploadingAvatar(false);
-    }
-  };
-
-  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image size must be less than 5MB");
-      return;
-    }
+  const saveAvatar = async (url: string | null) => {
     setIsUploadingAvatar(true);
     try {
-      const url = await uploadToCloudinary(file, "avatars");
       await updateProfile(userId, { avatar_url: url });
       await queryClient.invalidateQueries({ queryKey: ["profile", userId] });
-      toast.success("Profile photo updated! ✨");
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to update profile photo");
-    } finally {
-      setIsUploadingAvatar(false);
-      if (avatarInputRef.current) avatarInputRef.current.value = "";
-    }
+      toast.success(url ? "Profile photo updated" : "Profile photo removed");
+    } finally { setIsUploadingAvatar(false); }
   };
 
-  const [reduceMotion, setReduceMotion] = useState<boolean>(() => {
-    return localStorage.getItem("splity-reduce-motion") === "true";
-  });
+  const theme = useThemePreference();
+  const motionMode = useMotionMode();
+  const resolvedMotion = useResolvedMotionMode();
+  const [autoReason, setAutoReason] = useState<string | null>(null);
 
   useEffect(() => {
-    if (reduceMotion) {
-      document.documentElement.setAttribute("data-reduce-motion", "true");
-      document.documentElement.classList.add("reduce-motion");
-    } else {
-      document.documentElement.removeAttribute("data-reduce-motion");
-      document.documentElement.classList.remove("reduce-motion");
-    }
-  }, [reduceMotion]);
-
-  const toggleReduceMotion = useCallback(() => {
-    const next = !reduceMotion;
-    setReduceMotion(next);
-    localStorage.setItem("splity-reduce-motion", String(next));
-  }, [reduceMotion]);
+    setAutoReason(detectLowPowerOrReduced().reason);
+  }, [motionMode]);
 
   const profileQuery = useQuery({
     queryKey: ["profile", userId],
@@ -358,7 +321,7 @@ function ProfilePage() {
   if (profileQuery.isLoading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
@@ -367,10 +330,10 @@ function ProfilePage() {
     return (
       <div className="space-y-3 py-16 text-center">
         <h1 className="font-display text-xl font-bold">Profile could not load</h1>
-        <p className="text-sm text-slate-500">{(profileQuery.error as Error).message}</p>
+        <p className="text-sm text-muted-foreground">{(profileQuery.error as Error).message}</p>
         <button
           type="button"
-          className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-800"
+          className="inline-flex items-center justify-center rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
           onClick={() => profileQuery.refetch()}
         >
           Try again
@@ -400,20 +363,20 @@ function ProfilePage() {
   const friends = friendsQuery.data ?? [];
 
   if (!profile) {
-    return <p className="text-center text-sm text-slate-400">Profile not found.</p>;
+    return <p className="text-center text-sm text-muted-foreground">Profile not found.</p>;
   }
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-4xl space-y-6">
       {/* Screen 8 Top Bar: Title + Settings button */}
       <div className="flex items-center justify-between pt-1">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
           Profile
         </h1>
         <button
           type="button"
           onClick={() => setProfileDialogOpen(true)}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground hover:bg-secondary transition-colors"
           aria-label="Settings"
         >
           <Settings className="w-5 h-5 stroke-[2]" />
@@ -421,11 +384,11 @@ function ProfilePage() {
       </div>
 
       {/* Hero Section: Avatar + Name + Greeting */}
-      <div className="flex flex-col items-center text-center pt-2">
-        <div className="relative animate-scale-fade-in">
-          <Avatar className="h-24 w-24 ring-4 ring-white shadow-[var(--shadow-2)]">
-            <AvatarImage src={profile.avatar_url || undefined} alt={displayName} />
-            <AvatarFallback className="bg-emerald-50 font-display text-2xl font-bold text-emerald-700">
+      <div className="apple-card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-1 p-5">
+        <div className="relative row-span-3">
+          <Avatar className="h-16 w-16 sm:h-20 sm:w-20 ring-2 ring-[var(--glass-border)]">
+            <AvatarImage src={profile.avatar_url || defaultLogo(userId)} alt={displayName} />
+            <AvatarFallback className="bg-primary/10 font-display text-2xl font-bold text-primary">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -434,76 +397,27 @@ function ProfilePage() {
               <Loader2 className="w-7 h-7 text-white animate-spin" />
             </div>
           )}
-          {profile.avatar_url ? (
-            <Popover open={avatarMenuOpen} onOpenChange={setAvatarMenuOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  disabled={isUploadingAvatar}
-                  className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-md transition-transform active:scale-95 hover:scale-110 disabled:opacity-50"
-                  aria-label="Edit avatar"
-                >
-                  <Camera className="w-3.5 h-3.5 stroke-[2.2]" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent side="bottom" align="center" className="w-40 p-1.5 rounded-2xl border-slate-100 shadow-xl bg-white z-50">
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAvatarMenuOpen(false);
-                      avatarInputRef.current?.click();
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors text-left"
-                  >
-                    <ImagePlus className="w-4 h-4 text-emerald-600" />
-                    <span>Change Photo</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveAvatar}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors text-left"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>Remove Photo</span>
-                  </button>
-                </div>
-              </PopoverContent>
-            </Popover>
-          ) : (
-            <button
-              type="button"
-              disabled={isUploadingAvatar}
-              onClick={() => avatarInputRef.current?.click()}
-              className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-md transition-transform active:scale-95 hover:scale-110 disabled:opacity-50"
-              aria-label="Add avatar"
-            >
-              <Camera className="w-3.5 h-3.5 stroke-[2.2]" />
-            </button>
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            ref={avatarInputRef}
-            onChange={handleAvatarFileChange}
-          />
+          <button type="button" disabled={isUploadingAvatar} onClick={() => setAvatarMenuOpen(true)}
+            className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-background"
+            aria-label="Choose profile photo"><Camera size={15} /></button>
+          <AvatarPickerDialog open={avatarMenuOpen} onOpenChange={setAvatarMenuOpen} kind="profile"
+            value={profile.avatar_url} onSave={saveAvatar} />
         </div>
 
-        <h2 className="mt-3 font-display text-xl font-bold text-slate-900 animate-slide-up-fade">{displayName}</h2>
-        <div className="flex items-center gap-1 mt-0.5 animate-fade-in">
-          <span className="text-xs font-semibold text-slate-400">{username}</span>
-          <div className="w-3.5 h-3.5 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+ <h2 className="font-display text-xl font-semibold text-foreground truncate">{displayName}</h2>
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="text-xs font-semibold text-muted-foreground">{username}</span>
+          <div className="w-3.5 h-3.5 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
             <Check className="w-2.5 h-2.5 stroke-[3]" />
           </div>
         </div>
-        <p className="text-xs text-slate-400 font-medium mt-1.5 animate-fade-in" style={{ animationDelay: "100ms" }}>
+        <p className="text-xs text-muted-foreground" style={{ animationDelay: "100ms" }}>
           {getTimeGreeting()}, {displayName.split(" ")[0]}!
         </p>
       </div>
 
       {/* 2-Column Stats Card */}
-      <div className="p-2.5 rounded-2xl bg-white border border-slate-100 shadow-[var(--shadow-1)] grid grid-cols-2 divide-x divide-slate-100 text-center">
+      <div className="apple-card grid grid-cols-2 divide-x divide-border p-3 text-center">
         {[
           { value: groupsCount, label: "Groups", onClick: () => setGroupsListOpen(true) },
           { value: friendsCount, label: "Friends", onClick: () => setFriendsListOpen(true) },
@@ -511,18 +425,18 @@ function ProfilePage() {
           <button
             key={stat.label}
             type="button"
-            className="px-2 py-2 rounded-xl hover:bg-slate-50/80 transition-all active:scale-95 animate-stagger-item text-center flex flex-col items-center justify-center cursor-pointer"
+ className="px-2 py-2 rounded-xl hover:bg-secondary transition-all active:scale-95 text-center flex flex-col items-center justify-center cursor-pointer"
             style={{ "--stagger": idx } as React.CSSProperties}
             onClick={stat.onClick}
           >
-            <p className="font-display font-bold text-xl text-slate-900">{stat.value}</p>
-            <p className="text-[11px] font-semibold text-slate-400 mt-0.5">{stat.label}</p>
+            <p className="font-display font-bold text-xl text-foreground">{stat.value}</p>
+            <p className="text-[11px] font-semibold text-muted-foreground mt-0.5">{stat.label}</p>
           </button>
         ))}
       </div>
 
       {/* Friends Actions */}
-      <div className="flex gap-2.5">
+      <div className="flex flex-wrap gap-2.5">
         <button
           type="button"
           onClick={() => {
@@ -532,7 +446,7 @@ function ProfilePage() {
             }
             setAddFriendOpen(true);
           }}
-          className="flex-1 h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
+ className="flex-1 sm:flex-none sm:px-5 h-11 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add Friends</span>
@@ -540,88 +454,103 @@ function ProfilePage() {
         <button
           type="button"
           onClick={() => setFriendsListOpen(true)}
-          className="h-11 px-4 rounded-2xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+          className="glass-pill flex-1 sm:flex-none h-11 px-4 hover:bg-[var(--surface-hover)] text-foreground font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
         >
-          <Users className="w-4 h-4 text-emerald-600" />
+          <Users className="w-4 h-4 text-primary" />
           <span>Friends ({friendsCount})</span>
         </button>
       </div>
 
       {/* PREFERENCES Section */}
       <div className="space-y-2">
-        <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Preferences
         </h3>
-        <div className="rounded-2xl bg-white border border-slate-100 shadow-[var(--shadow-1)] overflow-hidden">
-          <div className="flex items-center justify-between p-3.5 gap-2">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-                <Settings className="h-4 w-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-sm text-slate-800 truncate">Reduce Motion</p>
-                <p className="text-[11px] text-slate-400 font-medium truncate">Disable animations for accessibility</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={reduceMotion}
-              onClick={toggleReduceMotion}
-              aria-label="Toggle reduce motion"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                width: "50px",
-                height: "28px",
-                minWidth: "50px",
-                minHeight: "28px",
-                maxHeight: "28px",
-                borderRadius: "14px",
-                border: "none",
-                outline: "none",
-                padding: 0,
-                cursor: "pointer",
-                flexShrink: 0,
-                position: "relative",
-                backgroundColor: reduceMotion ? "#10B981" : "#D1D5DB",
-                transition: "background-color 0.2s cubic-bezier(0.4,0,0.2,1)",
-                boxShadow: "inset 0 1px 3px rgba(0,0,0,0.12)",
-              }}
-            >
-              <span
-                style={{
-                  display: "block",
-                  position: "absolute",
-                  top: "3px",
-                  left: "3px",
-                  width: "22px",
-                  height: "22px",
-                  borderRadius: "50%",
-                  backgroundColor: "white",
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.22)",
-                  transform: reduceMotion ? "translateX(22px)" : "translateX(0px)",
-                  transition: "transform 0.2s cubic-bezier(0.4,0,0.2,1)",
-                  pointerEvents: "none",
-                }}
+        <div className="apple-inset-group">
+          <div className="space-y-3 p-4">
+            <div><p className="text-sm font-semibold">Appearance</p><p className="text-xs text-muted-foreground">Choose a theme or follow your device.</p></div>
+            <div className="theme-segments relative isolate flex gap-1 rounded-full p-1 border border-border" role="group" aria-label="Appearance">
+              <ElasticPill
+                activeKey={theme}
+                className="bg-[var(--glass-elevated)] border border-[var(--glass-border)] shadow-sm"
+                radius={9999}
               />
-            </button>
+              {([{ value: "light", label: "Light", icon: Sun }, { value: "dark", label: "Dark", icon: Moon }, { value: "system", label: "System", icon: Monitor }] as const).map(({ value, label, icon: Icon }) =>
+                <button key={value} type="button" aria-pressed={theme === value} onClick={() => setThemePreference(value)}
+                  data-pill-active={theme === value ? "true" : undefined}
+                  className={cn("relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-semibold transition-colors duration-200",
+                    theme === value ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                  <Icon size={15} /> {label}
+                </button>)}
+            </div>
+          </div>
+          <div className="space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">Effects &amp; Motion</p>
+                <p className="text-xs text-muted-foreground">
+                  {motionMode === "auto"
+                    ? autoReason
+                      ? `Auto · Lite active (${autoReason})`
+                      : "Auto · Full effects active for this device"
+                    : motionMode === "full"
+                      ? "Live lighting, sparks, blur & smooth transitions"
+                      : "No blur, sparks or heavy animations · best for low-end devices"}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                  resolvedMotion === "full"
+                    ? "border-primary/25 bg-primary/10 text-primary"
+                    : "border-border bg-secondary text-muted-foreground",
+                )}
+              >
+                {resolvedMotion}
+              </span>
+            </div>
+            <div className="theme-segments relative isolate flex gap-1 rounded-full p-1 border border-border" role="group" aria-label="Effects and motion">
+              <ElasticPill
+                activeKey={motionMode}
+                className="bg-[var(--glass-elevated)] border border-[var(--glass-border)] shadow-sm"
+                radius={9999}
+              />
+              {([
+                { value: "auto", label: "Auto", icon: Gauge },
+                { value: "full", label: "Full", icon: Sparkles },
+                { value: "lite", label: "Lite", icon: Zap },
+              ] as const satisfies readonly { value: MotionMode; label: string; icon: LucideIcon }[]).map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={motionMode === value}
+                  onClick={() => setMotionMode(value)}
+                  data-pill-active={motionMode === value ? "true" : undefined}
+                  className={cn(
+                    "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-semibold transition-colors duration-200 cursor-pointer",
+                    motionMode === value ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Icon size={15} /> {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
       {/* FRIENDS List Modal */}
       <Dialog open={friendsListOpen} onOpenChange={setFriendsListOpen}>
-        <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-slate-100 shadow-2xl bg-white max-h-[85vh] flex flex-col">
+ <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
           {/* Handle */}
           <div className="pt-3 pb-1">
-            <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto" />
+            <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
           </div>
           
-          <div className="px-5 py-3 flex items-center justify-between border-b border-slate-100 shrink-0">
-            <DialogTitle className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
+          <div className="px-5 py-3 flex items-center justify-between border-b border-border shrink-0">
+            <DialogTitle className="font-display text-lg font-bold text-foreground flex items-center gap-2">
               Friends
-              <span className="text-emerald-600 text-base">({friendsCount})</span>
+              <span className="text-primary text-base">({friendsCount})</span>
             </DialogTitle>
             <button
               type="button"
@@ -629,64 +558,64 @@ function ProfilePage() {
                 setFriendsListOpen(false);
                 setTimeout(() => setAddFriendOpen(true), 150);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-all active:scale-95 shadow-sm shadow-emerald-600/30"
+ className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 shadow-sm "
             >
               <UserPlus className="w-3.5 h-3.5" />
               Add
             </button>
           </div>
           
-          <div className="overflow-y-auto flex-1 min-h-[150px] bg-slate-50/50">
+          <div className="overflow-y-auto flex-1 min-h-[150px] bg-secondary">
             {friendsQuery.isLoading ? (
               <div className="p-5 space-y-3">
                 {[0, 1].map((i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full skeleton-shimmer bg-slate-200" />
+                    <div className="w-10 h-10 rounded-full skeleton-shimmer bg-secondary" />
                     <div className="flex-1 space-y-1.5">
-                      <div className="h-3.5 w-1/2 rounded skeleton-shimmer bg-slate-200" />
-                      <div className="h-2.5 w-1/3 rounded skeleton-shimmer bg-slate-200" />
+                      <div className="h-3.5 w-1/2 rounded skeleton-shimmer bg-secondary" />
+                      <div className="h-2.5 w-1/3 rounded skeleton-shimmer bg-secondary" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : friends.length === 0 ? (
               <div className="py-12 text-center px-4">
-                <Users className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                <p className="text-sm font-semibold text-slate-500">No friends yet</p>
-                <p className="text-xs text-slate-400 mt-1">Add people to connect and invite them to groups easily.</p>
+                <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                <p className="text-sm font-semibold text-muted-foreground">No friends yet</p>
+                <p className="text-xs text-muted-foreground mt-1">Add people to connect and invite them to groups easily.</p>
                 <button
                   type="button"
                   onClick={() => {
                     setFriendsListOpen(false);
                     setTimeout(() => setAddFriendOpen(true), 150);
                   }}
-                  className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all active:scale-95 shadow-md shadow-emerald-600/20"
+ className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-bold transition-all active:scale-95 shadow-md "
                 >
                   <UserPlus className="w-3.5 h-3.5" /> Find Friends
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100/80">
+              <div className="divide-y divide-border">
                 {friends.map((friend) => {
                   const p = friend.profile;
                   const name = p?.full_name?.trim() || p?.username?.replace(/^@/, "") || "Friend";
                   const initials = getInitials(name, "");
                   const uname = p?.username ? `@${p.username.replace(/^@/, "")}` : "";
                   return (
-                    <div key={friend.id} className="flex items-center gap-3 p-3.5 group hover:bg-white transition-colors">
-                      <Avatar className="h-10 w-10 shrink-0 shadow-sm border border-slate-100">
+                    <div key={friend.id} className="flex items-center gap-3 p-3.5 group hover:bg-card transition-colors">
+                      <Avatar className="h-10 w-10 shrink-0 shadow-sm border border-border">
                         <AvatarImage src={p?.avatar_url || undefined} alt={name} />
-                        <AvatarFallback className="bg-emerald-50 text-emerald-700 font-bold text-sm">{initials}</AvatarFallback>
+                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">{initials}</AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-slate-800 truncate">{name}</p>
-                        {uname && <p className="text-[11px] text-slate-400 font-medium">{uname}</p>}
+                        <p className="text-sm font-semibold text-foreground truncate">{name}</p>
+                        {uname && <p className="text-[11px] text-muted-foreground font-medium">{uname}</p>}
                       </div>
                       <button
                         type="button"
                         disabled={removeFriendMutation.isPending}
                         onClick={() => removeFriendMutation.mutate(friend.friend_id)}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 shrink-0"
+                        className="px-3 py-1.5 rounded-xl bg-secondary hover:bg-destructive/10 text-muted-foreground hover:text-destructive text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 shrink-0"
                         title="Remove friend"
                       >
                         <UserMinus className="w-3.5 h-3.5" />
@@ -703,55 +632,55 @@ function ProfilePage() {
 
       {/* GROUPS List Modal */}
       <Dialog open={groupsListOpen} onOpenChange={setGroupsListOpen}>
-        <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-slate-100 shadow-2xl bg-white max-h-[85vh] flex flex-col">
+ <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
           {/* Handle */}
           <div className="pt-3 pb-1">
-            <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto" />
+            <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
           </div>
 
-          <div className="px-5 py-3 flex items-center justify-between border-b border-slate-100 shrink-0">
-            <DialogTitle className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
+          <div className="px-5 py-3 flex items-center justify-between border-b border-border shrink-0">
+            <DialogTitle className="font-display text-lg font-bold text-foreground flex items-center gap-2">
               My Groups
-              <span className="text-emerald-600 text-base">({groupsCount})</span>
+              <span className="text-primary text-base">({groupsCount})</span>
             </DialogTitle>
             <Link
               to="/app"
               onClick={() => setGroupsListOpen(false)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-all active:scale-95 shadow-sm shadow-emerald-600/30"
+ className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 shadow-sm "
             >
               <Plus className="w-3.5 h-3.5" />
               New
             </Link>
           </div>
 
-          <div className="overflow-y-auto flex-1 min-h-[150px] bg-slate-50/50">
+          <div className="overflow-y-auto flex-1 min-h-[150px] bg-secondary">
             {groupsQuery.isLoading ? (
               <div className="p-5 space-y-3">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl skeleton-shimmer bg-slate-200" />
+                    <div className="w-11 h-11 rounded-2xl skeleton-shimmer bg-secondary" />
                     <div className="flex-1 space-y-1.5">
-                      <div className="h-3.5 w-1/2 rounded skeleton-shimmer bg-slate-200" />
-                      <div className="h-2.5 w-1/3 rounded skeleton-shimmer bg-slate-200" />
+                      <div className="h-3.5 w-1/2 rounded skeleton-shimmer bg-secondary" />
+                      <div className="h-2.5 w-1/3 rounded skeleton-shimmer bg-secondary" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : (groupsQuery.data ?? []).length === 0 ? (
               <div className="py-12 text-center px-4">
-                <Users className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                <p className="text-sm font-semibold text-slate-600">No groups yet</p>
-                <p className="text-xs text-slate-400 mt-1">You are not connected to any groups yet.</p>
+                <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                <p className="text-sm font-semibold text-muted-foreground">No groups yet</p>
+                <p className="text-xs text-muted-foreground mt-1">You are not connected to any groups yet.</p>
                 <Link
                   to="/app"
                   onClick={() => setGroupsListOpen(false)}
-                  className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all active:scale-95 shadow-md shadow-emerald-600/20"
+ className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-bold transition-all active:scale-95 shadow-md "
                 >
                   <Plus className="w-3.5 h-3.5" /> Create or Join Group
                 </Link>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100/80">
+              <div className="divide-y divide-border">
                 {(groupsQuery.data ?? []).map((grp) => {
                   const isCreator = grp.created_by === userId;
                   const initials = grp.name.slice(0, 2).toUpperCase();
@@ -761,30 +690,30 @@ function ProfilePage() {
                       to="/app/group/$groupId"
                       params={{ groupId: grp.id }}
                       onClick={() => setGroupsListOpen(false)}
-                      className="flex items-center gap-3 p-3.5 group hover:bg-white transition-colors"
+                      className="flex items-center gap-3 p-3.5 group hover:bg-card transition-colors"
                     >
-                      <Avatar className="h-11 w-11 rounded-2xl shrink-0 shadow-sm border border-slate-100">
-                        <AvatarImage src={grp.avatar_url ?? undefined} alt={grp.name} className="object-cover rounded-2xl" />
-                        <AvatarFallback className="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white font-bold text-xs rounded-2xl">
+                      <Avatar className="h-11 w-11 rounded-2xl shrink-0 shadow-sm border border-border">
+                        <AvatarImage src={grp.avatar_url || defaultGroupAvatar(grp.id)} alt={grp.name} className="object-cover rounded-2xl" />
+ <AvatarFallback className=" bg-primary text-primary-foreground font-bold text-xs rounded-2xl">
                           {initials}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-bold text-slate-800 truncate group-hover:text-emerald-700 transition-colors">
+                          <p className="text-sm font-bold text-foreground truncate group-hover:text-primary transition-colors">
                             {grp.name}
                           </p>
                           {isCreator && (
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded-md">
+                            <span className="text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.2 rounded-md">
                               Admin
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
                           Created {new Date(grp.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
                         </p>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
                     </Link>
                   );
                 })}
@@ -796,28 +725,28 @@ function ProfilePage() {
 
       {/* Payment Details */}
       <div className="space-y-2">
-        <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Payment Details
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-white border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+ <div className="apple-inset-group">
+ <div className="flex items-center gap-3 p-4 bg-transparent">
+ <div className="w-9 h-9 rounded-xl bg-secondary text-muted-foreground flex items-center justify-center shrink-0">
               <CreditCard className="w-4 h-4 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-slate-400">UPI ID</p>
-              <p className="text-xs font-bold text-slate-900 truncate">
+              <p className="text-[11px] font-medium text-muted-foreground">UPI ID</p>
+              <p className="text-xs font-bold text-foreground truncate">
                 {profile.upi_id || "Not configured"}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-white border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+ <div className="flex items-center gap-3 p-4 bg-transparent">
+            <div className="w-9 h-9 rounded-xl bg-secondary text-muted-foreground flex items-center justify-center shrink-0">
               <Mail className="w-4 h-4 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-slate-400">Email</p>
-              <p className="text-xs font-bold text-slate-900 truncate">{profileEmail}</p>
+              <p className="text-[11px] font-medium text-muted-foreground">Email</p>
+              <p className="text-xs font-bold text-foreground truncate">{profileEmail}</p>
             </div>
           </div>
         </div>
@@ -825,44 +754,44 @@ function ProfilePage() {
 
       {/* Account Actions */}
       <div className="space-y-2">
-        <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Account
         </h3>
-        <div className="rounded-2xl bg-white border border-slate-100 shadow-[var(--shadow-1)] divide-y divide-slate-100 overflow-hidden">
+ <div className="apple-inset-group">
           <button
             type="button"
-            className="flex w-full items-center justify-between p-3.5 text-left transition-colors hover:bg-slate-50 active:scale-[0.99] group"
+            className="flex w-full items-center justify-between p-3.5 text-left transition-colors hover:bg-secondary active:scale-[0.99] group"
             onClick={() => setProfileDialogOpen(true)}
           >
             <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <UserPen className="h-4 w-4" />
               </div>
-              <span className="font-semibold text-sm text-slate-800">Edit Profile</span>
+              <span className="font-semibold text-sm text-foreground">Edit Profile</span>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5" />
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5" />
           </button>
           <button
             type="button"
-            className="flex w-full items-center justify-between p-3.5 text-left transition-colors hover:bg-slate-50 active:scale-[0.99] group"
+            className="flex w-full items-center justify-between p-3.5 text-left transition-colors hover:bg-secondary active:scale-[0.99] group"
             onClick={() => setPasswordDialogOpen(true)}
           >
             <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </div>
-              <span className="font-semibold text-sm text-slate-800">Change Password</span>
+              <span className="font-semibold text-sm text-foreground">Change Password</span>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5" />
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5" />
           </button>
           <div className="flex items-center justify-between p-3.5">
             <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
                 <Info className="h-4 w-4" />
               </div>
-              <span className="font-semibold text-sm text-slate-800">App Version</span>
+              <span className="font-semibold text-sm text-foreground">App Version</span>
             </div>
-            <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-semibold text-muted-foreground bg-secondary px-2.5 py-0.5 rounded-full">
               {__APP_VERSION__}
             </span>
           </div>
@@ -875,17 +804,17 @@ function ProfilePage() {
           <AlertDialogTrigger asChild>
             <button
               type="button"
-              className="w-full h-12 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] hover:shadow-[var(--shadow-glow-red)] hover:-translate-y-0.5"
+ className="w-full h-12 rounded-2xl border border-destructive/20 bg-destructive/10 hover:bg-destructive/20 text-destructive font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
             >
               <LogOut className="h-4 w-4" /> Sign Out
             </button>
           </AlertDialogTrigger>
-          <AlertDialogContent className="rounded-3xl border-slate-100">
+          <AlertDialogContent className="rounded-3xl border-border">
             <AlertDialogHeader>
-              <AlertDialogTitle className="font-display font-bold text-slate-900">
+              <AlertDialogTitle className="font-display font-bold text-foreground">
                 Sign Out?
               </AlertDialogTitle>
-              <AlertDialogDescription className="text-slate-500">
+              <AlertDialogDescription className="text-muted-foreground">
                 Are you sure you want to sign out of Splity?
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -894,7 +823,7 @@ function ProfilePage() {
                 Cancel
               </AlertDialogCancel>
               <AlertDialogAction
-                className="rounded-xl font-semibold bg-rose-600 hover:bg-rose-700 text-white"
+                className="rounded-xl font-semibold bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                 disabled={isSigningOut}
                 onClick={async (e) => {
                   e.preventDefault();
@@ -915,9 +844,9 @@ function ProfilePage() {
 
       {/* Edit Profile Dialog */}
       <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
-        <DialogContent className="max-w-md rounded-3xl overflow-hidden border-slate-100 shadow-2xl p-0 gap-0">
-          <DialogHeader className="px-6 py-4 border-b border-slate-100 shrink-0">
-            <DialogTitle className="font-display font-bold text-lg text-slate-900">
+ <DialogContent className="max-w-md rounded-3xl overflow-hidden border-border p-0 gap-0">
+          <DialogHeader className="px-6 py-4 border-b border-border shrink-0">
+            <DialogTitle className="font-display font-bold text-lg text-foreground">
               Edit Profile
             </DialogTitle>
           </DialogHeader>

@@ -99,7 +99,7 @@ export function PaymentDetailsModal({
 
           <div className="px-5 py-6 flex-1 overflow-y-auto">
             <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-primary dark:text-primary">
                 <HandCoins className="h-6 w-6" />
               </div>
               <div>

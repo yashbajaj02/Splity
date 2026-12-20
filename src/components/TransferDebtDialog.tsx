@@ -138,20 +138,20 @@ export function TransferDebtDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden border-slate-100 shadow-2xl bg-white">
-        <DialogHeader className="px-6 py-4 border-b border-slate-100 shrink-0">
+      <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden border-border shadow-2xl bg-card">
+        <DialogHeader className="px-6 py-4 border-b border-border shrink-0">
           <div className="flex items-center justify-between gap-2 pr-6">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                 <ArrowRightLeft className="w-4 h-4 stroke-[2.2]" />
               </div>
               <div className="min-w-0">
-                <DialogTitle className="font-display font-bold text-base text-slate-900">
+                <DialogTitle className="font-display font-bold text-base text-foreground">
                   Transfer Debt
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 mt-0.5">
-                  You owe <span className="font-semibold text-rose-600">₹{owedToCreditor.toFixed(2)}</span> to{" "}
-                  <span className="font-semibold text-slate-700">{creditorName}</span>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  You owe <span className="font-semibold text-destructive">₹{owedToCreditor.toFixed(2)}</span> to{" "}
+                  <span className="font-semibold text-foreground">{creditorName}</span>
                 </DialogDescription>
               </div>
             </div>
@@ -163,8 +163,8 @@ export function TransferDebtDialog({
               className={cn(
                 "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors shrink-0",
                 showHelp
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-700"
-                  : "bg-slate-50 border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-200",
+                  ? "bg-primary/10 border-primary/25 text-primary"
+                  : "bg-secondary border-border text-muted-foreground hover:text-primary hover:border-primary/25",
               )}
             >
               <HelpCircle className="w-3.5 h-3.5" />
@@ -181,11 +181,11 @@ export function TransferDebtDialog({
         <div className="p-6 space-y-4">
           {/* Eligible Members List */}
           <div className="space-y-2">
-            <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Assign to member who owes you
             </Label>
             {eligibleDebtors.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
+              <div className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                 No other group members currently owe you money.
               </div>
             ) : (
@@ -202,20 +202,20 @@ export function TransferDebtDialog({
                       className={cn(
                         "w-full flex items-center justify-between p-2.5 rounded-2xl border transition-all text-left",
                         isSelected
-                          ? "border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-200"
-                          : "border-slate-100 bg-slate-50/60 hover:bg-slate-100/80",
+                          ? "border-primary/25 bg-primary/10 ring-1 ring-emerald-200"
+                          : "border-border bg-secondary hover:bg-secondary",
                       )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Avatar className="w-8 h-8 rounded-full shrink-0">
                           <AvatarImage src={p?.avatar_url || undefined} alt={dName} />
-                          <AvatarFallback className="bg-emerald-100 text-emerald-800 text-xs font-bold">
+                          <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
                             {dName.slice(0, 2).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-800 truncate">{dName}</p>
-                          <p className="text-[11px] text-emerald-600 font-semibold">
+                          <p className="text-xs font-bold text-foreground truncate">{dName}</p>
+                          <p className="text-[11px] text-primary font-semibold">
                             owes you ₹{d.amount.toFixed(2)}
                           </p>
                         </div>
@@ -223,10 +223,10 @@ export function TransferDebtDialog({
                       <div
                         className={cn(
                           "w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center",
-                          isSelected ? "border-emerald-600 bg-emerald-600" : "border-slate-300",
+                          isSelected ? "border-primary/25 bg-primary" : "border-border",
                         )}
                       >
-                        {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                        {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-card" />}
                       </div>
                     </button>
                   );
@@ -238,14 +238,14 @@ export function TransferDebtDialog({
           {/* Amount Input */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="transfer-amount" className="text-xs font-semibold text-slate-600">
+              <Label htmlFor="transfer-amount" className="text-xs font-semibold text-muted-foreground">
                 Amount (₹)
               </Label>
               {maxTransferable > 0 && (
                 <button
                   type="button"
                   onClick={() => setAmountInput(maxTransferable.toFixed(2))}
-                  className="text-[11px] font-bold text-emerald-600 hover:text-emerald-700"
+                  className="text-[11px] font-bold text-primary hover:text-primary"
                 >
                   Max ₹{maxTransferable.toFixed(2)}
                 </button>
@@ -261,17 +261,17 @@ export function TransferDebtDialog({
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder="0.00"
-              className="h-11 rounded-xl border-slate-200 font-display font-bold text-base focus:border-emerald-600"
+              className="h-11 rounded-xl border-border font-display font-bold text-base focus:border-primary/25"
             />
             {validationError && amountInput !== "" && (
-              <p className="text-[11px] font-medium text-rose-600">{validationError}</p>
+              <p className="text-[11px] font-medium text-destructive">{validationError}</p>
             )}
           </div>
 
           {/* Optional Note */}
           <div className="space-y-1.5">
-            <Label htmlFor="transfer-note" className="text-xs font-semibold text-slate-600">
-              Note <span className="text-slate-400 font-normal">(optional)</span>
+            <Label htmlFor="transfer-note" className="text-xs font-semibold text-muted-foreground">
+              Note <span className="text-muted-foreground font-normal">(optional)</span>
             </Label>
             <Textarea
               id="transfer-note"
@@ -279,14 +279,14 @@ export function TransferDebtDialog({
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Adjusting coffee split"
               rows={2}
-              className="rounded-xl border-slate-200 text-xs resize-none focus:border-emerald-600"
+              className="rounded-xl border-border text-xs resize-none focus:border-primary/25"
             />
           </div>
 
           {/* Live Preview */}
           {selectedDebtor && !validationError && parsedAmount > 0 && (
-            <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <div className="rounded-2xl bg-primary/10 border border-primary/20 px-3.5 py-2.5 text-xs text-primary flex items-center gap-2">
+              <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
               <span>
                 <span className="font-bold">{selectedName}</span> will owe{" "}
                 <span className="font-bold">{creditorName}</span>{" "}
@@ -297,7 +297,7 @@ export function TransferDebtDialog({
           )}
         </div>
 
-        <DialogFooter className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex gap-2 sm:justify-end">
+        <DialogFooter className="px-6 py-4 border-t border-border bg-secondary flex gap-2 sm:justify-end">
           <Button
             type="button"
             variant="outline"
@@ -310,7 +310,7 @@ export function TransferDebtDialog({
             type="button"
             disabled={!!validationError || transferMutation.isPending}
             onClick={() => transferMutation.mutate()}
-            className="rounded-xl h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex-1 sm:flex-none"
+            className="rounded-xl h-10 bg-primary hover:bg-primary text-primary-foreground font-bold flex-1 sm:flex-none"
           >
             {transferMutation.isPending ? (
               <Loader2 className="w-4 h-4 animate-spin mr-1.5" />

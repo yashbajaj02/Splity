@@ -26,6 +26,7 @@ export function useSupabaseRealtime(userId: string | undefined) {
         { event: "*", schema: "public", table: "group_members", filter: `user_id=eq.${userId}` },
         () => {
           queryClient.invalidateQueries({ queryKey: ["my-groups", userId] });
+          queryClient.invalidateQueries({ queryKey: ["my-expenses", userId] });
         },
       )
       .on(
@@ -105,6 +106,7 @@ export function useSupabaseRealtime(userId: string | undefined) {
             { event: "*", schema: "public", table: "expenses", filter: `group_id=eq.${group.id}` },
             () => {
               queryClient.invalidateQueries({ queryKey: ["group-expenses", group.id] });
+              queryClient.invalidateQueries({ queryKey: ["my-expenses", userId] });
               queryClient.invalidateQueries({ queryKey: ["group-splits", group.id] });
               queryClient.invalidateQueries({ queryKey: ["settle", userId] });
               queryClient.invalidateQueries({ queryKey: ["expense-breakdown"] });

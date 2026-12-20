@@ -2,7 +2,7 @@ import { getCleanErrorMessage } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Bell, Check, Info, ArrowRight, ArrowLeftRight } from "lucide-react";
+import { Loader2, Bell, Check, Info, ArrowRight, ArrowLeftRight, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useSettleBalances } from "@/hooks/use-settle-balances";
@@ -10,6 +10,7 @@ import type { Balance } from "@/hooks/use-settle-balances";
 import { sendSettlementRequest } from "@/lib/api";
 import { CountUpCurrency } from "@/components/CountUpCurrency";
 import { BalanceCard } from "@/components/BalanceCard";
+import { AutoSettleExplainerCard } from "@/components/AutoSettleExplainerCard";
 import { Button } from "@/components/ui/button";
 import { QrPayDialog } from "@/components/QrPayDialog";
 import { PaidDialog } from "@/components/PaidDialog";
@@ -18,6 +19,13 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 
 export const Route = createFileRoute("/app/settle")({
   component: SettlePage,
+});
+
+const exactCurrency = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
 });
 
 function SettlePage() {
@@ -56,7 +64,7 @@ function SettlePage() {
   if (query.isPending || !userId) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
@@ -65,7 +73,7 @@ function SettlePage() {
     return (
       <div className="space-y-3 py-16 text-center">
         <h1 className="font-display text-lg font-bold">Balances could not load</h1>
-        <p className="text-xs text-slate-500">{(query.error as Error).message}</p>
+        <p className="text-xs text-muted-foreground">{(query.error as Error).message}</p>
         <Button size="sm" variant="outline" onClick={() => query.refetch()}>
           Try again
         </Button>
@@ -76,16 +84,17 @@ function SettlePage() {
   const data = query.data!;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Screen 3 Top Bar: Title + Info button */}
       <div className="flex items-center justify-between pt-1">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-          Settle Up
-        </h1>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Money movement</p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Settle Up</h1>
+        </div>
         <button
           type="button"
           onClick={() => toast.info("Balances are simplified across all mutual groups.")}
-          className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
           aria-label="Info"
         >
           <Info className="w-5 h-5 stroke-[2]" />
@@ -93,19 +102,38 @@ function SettlePage() {
       </div>
 
       {/* Interactive Balance Card with State Switcher & Moving Wave */}
-      <BalanceCard totalOwe={totalOwe} totalOwed={totalOwed} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-start">
+      <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6">
+        <BalanceCard totalOwe={totalOwe} totalOwed={totalOwed} />
+        <AutoSettleExplainerCard
+          iOwe={data.iOwe.map((b) => ({
+            id: b.counterpartyId,
+            name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
+            amount: b.amount,
+            groupName: b.settlementGroupName,
+          }))}
+          owedToMe={data.owedToMe.map((b) => ({
+            id: b.counterpartyId,
+            name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
+            amount: b.amount,
+            groupName: b.settlementGroupName,
+          }))}
+        />
+        <p className="px-1 text-xs text-muted-foreground">Balances across your shared groups</p>
+      </aside>
+      <div className="min-w-0 space-y-6">
 
       {/* Screen 3: "You owe" Section */}
       <div className="space-y-2.5">
-        <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
+        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
           You owe
         </h3>
         {data.iOwe.length === 0 ? (
-          <div className="p-4 rounded-2xl bg-white border border-slate-100 text-center text-xs text-slate-400 font-medium">
+          <div className="glass-panel p-5 text-center text-xs text-muted-foreground font-medium">
             You don't owe anyone. You're all settled!
           </div>
         ) : (
-          <div className="space-y-2">
+ <div className="apple-inset-group">
             {data.iOwe.map((b, idx) => (
               <BalanceItemRow
                 key={b.counterpartyId}
@@ -121,15 +149,15 @@ function SettlePage() {
 
       {/* Screen 3: "Owed to you" Section */}
       <div className="space-y-2.5">
-        <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
+        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
           Owed to you
         </h3>
         {data.owedToMe.length === 0 ? (
-          <div className="p-4 rounded-2xl bg-white border border-slate-100 text-center text-xs text-slate-400 font-medium">
+          <div className="glass-panel p-5 text-center text-xs text-muted-foreground font-medium">
             No one owes you right now.
           </div>
         ) : (
-          <div className="space-y-2">
+ <div className="apple-inset-group">
             {data.owedToMe.map((b, idx) => (
               <BalanceItemRow
                 key={b.counterpartyId}
@@ -158,7 +186,7 @@ function SettlePage() {
             trigger={
               <button
                 type="button"
-                className="w-full h-12 rounded-2xl bg-gradient-to-r from-emerald-700 to-emerald-600 hover:from-emerald-800 hover:to-emerald-700 text-white font-bold flex items-center justify-center gap-2 shadow-[var(--shadow-2)] transition-all duration-150 active:scale-[0.98] hover:scale-[1.01] hover:shadow-[var(--shadow-glow-green)] animate-settle-glow"
+ className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold flex items-center justify-center gap-2 shadow-[var(--shadow-2)] transition-all duration-150 active:scale-[0.98] "
               >
                 <span>Settle Up Now</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -167,6 +195,8 @@ function SettlePage() {
           />
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }
@@ -232,7 +262,7 @@ function BalanceItemRow({
     <>
       <div
         style={{ "--stagger": index } as React.CSSProperties}
-        className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-100 shadow-[var(--shadow-1)] card-hover-green animate-stagger-item"
+        className="inset-row flex flex-wrap items-center justify-between gap-3 p-4 bg-transparent"
       >
         {/* Left: Avatar & Name (tap to view breakdown) */}
         <div
@@ -241,16 +271,16 @@ function BalanceItemRow({
         >
           <Avatar className="w-10 h-10 rounded-full shrink-0 shadow-2xs">
             <AvatarImage src={b.profile?.avatar_url || undefined} alt={displayName} />
-            <AvatarFallback className={`font-bold text-xs ${negative ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
+            <AvatarFallback className={`font-bold text-xs ${negative ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary"}`}>
               {initials}
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0">
-            <p className="font-display font-bold text-sm text-slate-900 truncate">
+            <p className="font-display font-bold text-sm text-foreground truncate">
               {displayName}
             </p>
             {b.settlementGroupName && (
-              <p className="text-xs text-slate-400 font-medium truncate">
+              <p className="text-xs text-muted-foreground font-medium truncate">
                 {b.settlementGroupName}
               </p>
             )}
@@ -258,9 +288,9 @@ function BalanceItemRow({
         </div>
 
         {/* Right: Amount and Action Button (Pay / Remind) */}
-        <div className="flex items-center gap-3 shrink-0 pl-2">
-          <p className={`font-display font-bold text-sm ${negative ? "text-rose-500" : "text-emerald-600"}`}>
-            ₹{b.amount.toFixed(2)}
+        <div className="flex flex-wrap items-center gap-2 sm:pl-2">
+          <p className={`font-display font-bold tabular-nums text-sm ${negative ? "text-warning" : "text-primary"}`}>
+            {exactCurrency.format(b.amount)}
           </p>
 
           {negative ? (
@@ -276,7 +306,7 @@ function BalanceItemRow({
                 trigger={
                   <button
                     type="button"
-                    className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all duration-150 active:scale-[0.98] hover:scale-[1.02] hover:shadow-[var(--shadow-glow-green)] animate-settle-glow"
+                    className="h-9 px-4 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-bold shadow-sm transition-all duration-150 active:scale-[0.98]"
                   >
                     Pay
                   </button>
@@ -296,11 +326,11 @@ function BalanceItemRow({
               type="button"
               disabled={remindBusy || (!!cooldownEnd && remainingMs > 0)}
               onClick={handleRemindClick}
-              className="px-3.5 py-1.5 rounded-full border border-emerald-500 text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 text-xs font-bold transition-all duration-150 active:scale-[0.98] hover:scale-[1.02] hover:shadow-sm"
+              className="h-9 px-3.5 rounded-full border border-primary/25 text-primary hover:bg-primary/10 disabled:opacity-60 text-xs font-bold transition-all duration-150 active:scale-[0.98] hover:shadow-sm"
             >
               {cooldownEnd && remainingMs > 0 ? (
                 <span className="flex items-center gap-1">
-                  <Check className="w-3 h-3 text-emerald-600" />
+                  <Check className="w-3 h-3 text-primary" />
                   Sent
                 </span>
               ) : (
@@ -308,6 +338,7 @@ function BalanceItemRow({
               )}
             </button>
           )}
+          <ChevronRight className="hidden sm:block h-4 w-4 text-muted-foreground/70" />
         </div>
       </div>
 

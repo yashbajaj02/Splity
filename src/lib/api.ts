@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase, isDemoMode } from "./supabase";
 import type {
   AppNotification,
   DebtTransfer,
@@ -25,6 +25,14 @@ import {
 // CLOUDINARY UPLOAD HELPER
 // ─────────────────────────────────────────────────────────────────────────────
 export async function uploadToCloudinary(file: File, folder: string): Promise<string> {
+  if (isDemoMode) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
   const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/atc7jukt/image/upload";
   const formData = new FormData();
   formData.append("file", file);

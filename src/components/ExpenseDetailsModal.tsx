@@ -239,7 +239,7 @@ export function ExpenseDetailsModal({
                       <span className="truncate">{resolvedGroupName}</span>
                     </span>
                     {isSettlement ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-primary dark:text-primary border border-emerald-500/20 shrink-0">
                         <CheckCircle2 className="h-3 w-3" />
                         Settlement
                       </span>
@@ -319,7 +319,7 @@ export function ExpenseDetailsModal({
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-xs text-muted-foreground">Amount Paid</p>
-                    <p className="text-sm font-bold font-display text-emerald-600 dark:text-emerald-400">
+                    <p className="text-sm font-bold font-display text-primary dark:text-primary">
                       ₹{Number(expense.amount).toFixed(2)}
                     </p>
                   </div>
