@@ -337,6 +337,7 @@ function GroupDetail() {
         () => {
           queryClient.invalidateQueries({ queryKey: ["group-expenses", groupId] });
           queryClient.invalidateQueries({ queryKey: ["group-splits", groupId] });
+          queryClient.invalidateQueries({ queryKey: ["all-group-splits", userId] });
           queryClient.invalidateQueries({ queryKey: ["settle", userId] });
         },
       )
@@ -399,6 +400,7 @@ function GroupDetail() {
       queryClient.invalidateQueries({ queryKey: ["my-expenses", userId] });
       queryClient.invalidateQueries({ queryKey: ["group-expenses", groupId] });
       queryClient.invalidateQueries({ queryKey: ["group-splits", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["all-group-splits", userId] });
       queryClient.invalidateQueries({ queryKey: ["settle", userId] });
     },
     onError: (error: Error) => toast.error(getCleanErrorMessage(error)),
@@ -614,12 +616,12 @@ function GroupDetail() {
           </div>
         </div>
         {/* ── 2. Action Buttons (Horizontal Row: Add Expense, Settle Up, Chat) ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full order-3 lg:order-2 lg:flex lg:w-auto lg:shrink-0 lg:gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full order-3 xl:order-2 xl:flex xl:w-auto xl:shrink-0 xl:gap-2.5">
           {/* Add Expense (Green, prominent) */}
           <button
             type="button"
             onClick={() => setAddExpenseOpen(true)}
-            className="col-span-2 h-11 min-w-0 shrink-0 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/85 active:scale-[0.98] select-none sm:col-span-1 sm:px-4 sm:text-sm lg:px-5 flex items-center justify-center gap-1.5 lg:gap-2 whitespace-nowrap"
+            className="col-span-2 h-11 min-w-0 shrink-0 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/85 active:scale-[0.98] select-none sm:col-span-1 sm:px-4 sm:text-sm xl:px-5 flex items-center justify-center gap-1.5 xl:gap-2 whitespace-nowrap"
           >
             <Plus className="w-4 h-4 shrink-0 stroke-[3]" />
             <span>Add Expense</span>
@@ -630,7 +632,7 @@ function GroupDetail() {
             type="button"
             data-tour="group-settle-up"
             onClick={() => setMemberBalancesOpen(true)}
-            className="h-11 min-w-0 shrink-0 rounded-xl border border-border bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-secondary sm:px-4 lg:px-5 lg:text-sm flex items-center justify-center gap-1.5 lg:gap-2 whitespace-nowrap"
+            className="h-11 min-w-0 shrink-0 rounded-xl border border-border bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-secondary sm:px-4 xl:px-5 xl:text-sm flex items-center justify-center gap-1.5 xl:gap-2 whitespace-nowrap"
           >
             <HandCoins className="w-4 h-4 shrink-0 text-primary" />
             <span>Settle Up</span>
@@ -640,7 +642,7 @@ function GroupDetail() {
           <button
             type="button"
             onClick={() => setChatOpen(true)}
-            className="h-11 min-w-0 shrink-0 rounded-xl border border-border bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-secondary active:scale-[0.98] select-none sm:px-4 lg:px-5 lg:text-sm flex items-center justify-center gap-1.5 lg:gap-2 whitespace-nowrap"
+            className="h-11 min-w-0 shrink-0 rounded-xl border border-border bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-secondary active:scale-[0.98] select-none sm:px-4 xl:px-5 xl:text-sm flex items-center justify-center gap-1.5 xl:gap-2 whitespace-nowrap"
           >
             <MessageSquare className="w-4 h-4 shrink-0 text-primary stroke-[2.2]" />
             <span>Chat</span>
@@ -648,7 +650,7 @@ function GroupDetail() {
         </div>
 
         {/* Top-right: Three-dot More menu */}
-        <div className="shrink-0 order-2 lg:order-3">
+        <div className="shrink-0 order-2 xl:order-3">
           <Popover open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
             <PopoverTrigger asChild>
               <button
@@ -794,8 +796,8 @@ function GroupDetail() {
         />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <aside className="space-y-3 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-5 lg:self-start">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <aside className="space-y-3 xl:col-start-2 xl:row-start-1 xl:sticky xl:top-5 xl:self-start">
           <GroupBalanceCard
             totalOwe={groupTotalOwe}
             totalOwed={groupTotalOwed}
@@ -865,7 +867,7 @@ function GroupDetail() {
             </div>
           </div>
         </aside>
-        <section className="space-y-4 lg:col-start-1 lg:row-start-1">
+        <section className="space-y-4 xl:col-start-1 xl:row-start-1">
           <GroupAnalyticsCard
             expenses={filteredExpenses}
             splits={splitsQuery.data ?? []}

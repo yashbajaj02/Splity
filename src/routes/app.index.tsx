@@ -22,8 +22,14 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useSettleBalances } from "@/hooks/use-settle-balances";
-import { getAllMyExpenses, getMyGroups, getProfile, isSettlementExpense } from "@/lib/api";
-import type { Group } from "@/lib/app-types";
+import {
+  getAllMyExpenses,
+  getMyGroups,
+  getProfile,
+  getSplitsForGroup,
+  isSettlementExpense,
+} from "@/lib/api";
+import type { ExpenseSplit, Group } from "@/lib/app-types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BalanceCard } from "@/components/BalanceCard";
 import { Button } from "@/components/ui/button";
@@ -126,6 +132,19 @@ function GroupsHome() {
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
     [expensesQuery.data, groupNames],
   );
+  const groupIds = useMemo(() => groups.map((group) => group.id), [groups]);
+  const splitsQuery = useCachedQuery<ExpenseSplit[]>(
+    `all_group_splits:${userId}:${groupIds.join(",")}`,
+    {
+      queryKey: ["all-group-splits", userId, groupIds] as const,
+      queryFn: async () => {
+        const splitArrays = await Promise.all(groups.map((group) => getSplitsForGroup(group.id)));
+        return splitArrays.flat();
+      },
+      enabled: !!userId && groupIds.length > 0,
+      staleTime: 60_000,
+    },
+  );
   const expenseState =
     groupsQuery.isLoading && !groupsQuery.data
       ? "loading"
@@ -136,6 +155,12 @@ function GroupsHome() {
           : groups.length && expensesQuery.isError && !expensesQuery.data
             ? "error"
             : "ready";
+  const spendingState =
+    expenseState === "error" || splitsQuery.isError
+      ? "error"
+      : expenseState === "loading" || splitsQuery.isLoading
+        ? "loading"
+        : "ready";
 
   const totalOwe = useMemo(
     () => settleQuery.data?.iOwe.reduce((sum, b) => sum + b.amount, 0) ?? 0,
@@ -191,8 +216,8 @@ function GroupsHome() {
             </button>
           </div>
         </header>
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="bento-enter min-w-0 lg:col-span-7">
+        <div className="grid gap-5 xl:grid-cols-12">
+          <div className="bento-enter min-w-0 xl:col-span-7">
             <BalanceCard
               className="h-full"
               totalOwe={totalOwe}
@@ -211,20 +236,19 @@ function GroupsHome() {
             />
           </div>
           <div
-            className="bento-enter min-w-0 lg:col-span-5"
+            className="bento-enter min-w-0 xl:col-span-5"
             style={{ "--item-index": 1 } as CSSProperties}
           >
             <SpendingCard
               expenses={expenses}
-              state={expenseState}
-              retry={() => {
-                if (groupsQuery.isError) void groupsQuery.refetch();
-                else void expensesQuery.refetch();
-              }}
+              splits={splitsQuery.data ?? []}
+              userId={userId}
+              state={spendingState}
+              retry={() => void Promise.all([expensesQuery.refetch(), splitsQuery.refetch()])}
             />
           </div>
           <section
-            className="glass-panel motion-surface bento-enter min-w-0 p-5 lg:col-span-7"
+            className="glass-panel motion-surface bento-enter min-w-0 p-5 xl:col-span-7"
             style={{ "--item-index": 2 } as CSSProperties}
             aria-label="Your groups"
           >
@@ -327,7 +351,7 @@ function GroupsHome() {
             </div>
           </section>
           <div
-            className="bento-enter min-w-0 self-start lg:col-span-5"
+            className="bento-enter min-w-0 self-start xl:col-span-5"
             style={{ "--item-index": 3 } as CSSProperties}
           >
             <RecentExpensesCard
@@ -339,7 +363,7 @@ function GroupsHome() {
             />
           </div>
           <div
-            className="bento-enter min-w-0 lg:col-span-12"
+            className="bento-enter min-w-0 xl:col-span-12"
             style={{ "--item-index": 4 } as CSSProperties}
           >
             <DashboardUserAnalysisCard
@@ -359,7 +383,7 @@ function GroupsHome() {
             />
           </div>
           <div
-            className="bento-enter min-w-0 lg:col-span-12"
+            className="bento-enter min-w-0 xl:col-span-12"
             style={{ "--item-index": 5 } as CSSProperties}
           >
             <DashboardAnalyticsGraphs

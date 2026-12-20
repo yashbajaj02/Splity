@@ -120,7 +120,7 @@ function AppLayout() {
           </div>
           <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-8 space-y-6">
             <Skeleton className="h-10 w-40 rounded-xl" />
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
               <Skeleton className="h-40 w-full rounded-[20px]" />
               <Skeleton className="h-56 w-full rounded-[18px]" />
             </div>
@@ -304,7 +304,7 @@ function WorkspaceHeader({
         <button
           type="button"
           onClick={onOpenAssistant}
-          aria-label="Open Groq AI assistant"
+          aria-label="Open Ask AI assistant"
           className="glass-pill inline-flex h-10 items-center gap-1.5 px-3 text-xs font-semibold text-foreground hover:text-primary"
         >
           <Sparkles size={15} className="text-primary" />
@@ -465,7 +465,7 @@ function DesktopSidebar({
           className="hidden w-full items-center gap-2 rounded-2xl border border-primary/20 bg-primary/10 px-3 py-2.5 text-left text-xs font-semibold text-primary transition-colors hover:bg-primary/15 lg:flex"
         >
           <Sparkles size={15} className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate">Ask Groq AI</span>
+          <span className="min-w-0 flex-1 truncate">Ask AI</span>
         </button>
 
         <Link

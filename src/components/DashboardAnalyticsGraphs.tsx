@@ -109,10 +109,10 @@ export function DashboardAnalyticsGraphs({
   });
 
   return (
-    <div className="grid gap-5 lg:grid-cols-12">
+    <div className="grid gap-5 xl:grid-cols-12">
       {/* 1. Category Breakdown Donut */}
       <section
-        className="glass-panel motion-surface min-w-0 p-5 sm:p-6 lg:col-span-5"
+        className="glass-panel motion-surface min-w-0 p-5 sm:p-6 xl:col-span-5"
         aria-label="Category breakdown chart"
       >
         <div className="flex items-start justify-between gap-2">
@@ -222,7 +222,7 @@ export function DashboardAnalyticsGraphs({
 
       {/* 2. Spending by Group Horizontal Bar Chart */}
       <section
-        className="glass-panel motion-surface min-w-0 p-5 sm:p-6 lg:col-span-7"
+        className="glass-panel motion-surface min-w-0 p-5 sm:p-6 xl:col-span-7"
         aria-label="Spending by group chart"
       >
         <div className="flex items-start justify-between gap-2">

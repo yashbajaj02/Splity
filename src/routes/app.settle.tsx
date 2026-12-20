@@ -98,8 +98,8 @@ function SettlePage() {
       </div>
 
       {/* Interactive Balance Card with State Switcher & Moving Wave */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-start">
-        <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] xl:items-start">
+        <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-6">
           <BalanceCard totalOwe={totalOwe} totalOwed={totalOwed} />
           <AutoSettleExplainerCard
             iOwe={data.iOwe.map((b) => ({

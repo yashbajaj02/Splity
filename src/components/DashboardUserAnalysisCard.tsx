@@ -93,8 +93,8 @@ export function DashboardUserAnalysisCard({
       ) : state === "error" ? (
         <p className="mt-4 text-sm text-muted-foreground">Could not load insights right now.</p>
       ) : (
-        <div className="mt-5 grid gap-4 lg:grid-cols-12 lg:items-center">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-7">
+        <div className="mt-5 grid gap-4 xl:grid-cols-12 xl:items-center">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:col-span-7">
             <div className="rounded-2xl border border-border bg-[var(--surface-tint)] p-3.5">
               <p className="text-[11px] font-medium text-muted-foreground">
                 {analysis.periodLabel} spend
@@ -156,7 +156,7 @@ export function DashboardUserAnalysisCard({
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/10 p-4 lg:col-span-5">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/10 p-4 xl:col-span-5">
             <div className="space-y-1.5 text-xs leading-relaxed text-foreground">
               {analysis.advice.map((line, i) => (
                 <p key={i}>{line}</p>
