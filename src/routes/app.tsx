@@ -126,7 +126,7 @@ function AppLayout() {
             </div>
           </main>
         </div>
-        <div className="lg:hidden fixed inset-x-0 bottom-0 h-16 border-t border-border bg-card" />
+        <div className="bottom-nav fixed inset-x-0 bottom-0 h-16 border-t border-border bg-card lg:hidden" />
       </div>
     );
   }
@@ -518,7 +518,7 @@ function BottomNav({ pendingCount }: { pendingCount: number }) {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="glass-panel fixed inset-x-4 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 rounded-full p-1.5 lg:hidden"
+      className="bottom-nav glass-panel fixed inset-x-0 bottom-0 z-30 rounded-t-3xl rounded-b-none border-x-0 border-b-0 bg-[var(--glass-elevated)] p-1.5 pt-2 lg:hidden"
     >
       <div className="relative isolate flex items-center justify-around">
         <ElasticPill
