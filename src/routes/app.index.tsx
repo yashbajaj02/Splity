@@ -242,6 +242,7 @@ function GroupsHome() {
             <SpendingCard
               expenses={expenses}
               splits={splitsQuery.data ?? []}
+              groups={groups}
               userId={userId}
               state={spendingState}
               retry={() => void Promise.all([expensesQuery.refetch(), splitsQuery.refetch()])}

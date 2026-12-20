@@ -27,6 +27,7 @@ const ExpenseDetails = lazy(() =>
 );
 
 type LoadState = "loading" | "error" | "ready";
+type SpendingGroup = { id: string; name: string };
 const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
 
 function getSpendingSummary(expenses: MonthlyShareExpense[], monthKey: string) {
@@ -67,22 +68,40 @@ function getSpendingSummary(expenses: MonthlyShareExpense[], monthKey: string) {
 export function SpendingCard({
   expenses,
   splits,
+  groups,
   userId,
   state,
   retry,
 }: {
   expenses: Expense[];
   splits: ExpenseSplit[];
+  groups: SpendingGroup[];
   userId: string;
   state: LoadState;
   retry: () => void;
 }) {
   const [monthKey, setMonthKey] = useState(() => getCalendarMonthKey());
+  const [selectedGroupId, setSelectedGroupId] = useState("all");
   const monthLabel = formatCalendarMonth(monthKey);
   const currentMonthKey = getCalendarMonthKey();
+  const activeGroupId =
+    selectedGroupId === "all" || groups.some((group) => group.id === selectedGroupId)
+      ? selectedGroupId
+      : "all";
+  const selectedGroupName =
+    activeGroupId === "all"
+      ? "All groups"
+      : (groups.find((group) => group.id === activeGroupId)?.name ?? "All groups");
+  const scopedExpenses = useMemo(
+    () =>
+      activeGroupId === "all"
+        ? expenses
+        : expenses.filter((expense) => expense.group_id === activeGroupId),
+    [activeGroupId, expenses],
+  );
   const personalExpenses = useMemo(
-    () => calculatePersonalMonthlyShare(expenses, splits, userId, monthKey),
-    [expenses, monthKey, splits, userId],
+    () => calculatePersonalMonthlyShare(scopedExpenses, splits, userId, monthKey),
+    [monthKey, scopedExpenses, splits, userId],
   );
   const summary = useMemo(
     () => getSpendingSummary(personalExpenses, monthKey),
@@ -105,15 +124,32 @@ export function SpendingCard({
   return (
     <section
       className="glass-panel motion-surface dashboard-insight-card"
-      aria-label="Group spending"
+      aria-label="My monthly spending"
     >
       <div className="insight-heading">
         <div className="min-w-0">
-          <h2>Group spending</h2>
-          <p>My share · {monthLabel}</p>
+          <h2>My monthly spending</h2>
+          <p>
+            My share · {selectedGroupName} · {monthLabel}
+          </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="insight-badge">My share</span>
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          <label className="insight-badge min-w-0 max-w-[10rem] px-2">
+            <span className="sr-only">Filter spending by group</span>
+            <select
+              value={activeGroupId}
+              onChange={(event) => setSelectedGroupId(event.target.value)}
+              aria-label="Filter spending by group"
+              className="min-w-0 max-w-full cursor-pointer truncate bg-transparent text-[11px] font-semibold outline-none"
+            >
+              <option value="all">All groups</option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-[var(--surface-tint)] hover:text-foreground"
@@ -214,11 +250,12 @@ export function SpendingCard({
                   </div>
                 ))}
               </div>
-              <p className="insight-note">
-                Personal share · categories inferred from descriptions.
-              </p>
             </>
           )}
+          <p className="insight-note">
+            Personal share only (excludes what you paid for others) · {selectedGroupName} ·
+            categories inferred from descriptions.
+          </p>
         </>
       )}
     </section>
