@@ -1,6 +1,13 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ChevronLeft, ChevronRight, ReceiptText } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ReceiptText,
+} from "lucide-react";
 import {
   CATEGORY_CONFIG,
   getExpenseCategory,
@@ -10,6 +17,7 @@ import { getCleanExpenseDescription } from "@/lib/api";
 import type { Expense } from "@/lib/app-types";
 import type { ExpenseSplit } from "@/lib/app-types";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatCurrency } from "@/lib/currency";
 import {
   calculatePersonalMonthlyShare,
@@ -81,27 +89,41 @@ export function SpendingCard({
   retry: () => void;
 }) {
   const [monthKey, setMonthKey] = useState(() => getCalendarMonthKey());
-  const [selectedGroupId, setSelectedGroupId] = useState("all");
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const monthLabel = formatCalendarMonth(monthKey);
   const currentMonthKey = getCalendarMonthKey();
-  const activeGroupId =
-    selectedGroupId === "all" || groups.some((group) => group.id === selectedGroupId)
-      ? selectedGroupId
-      : "all";
-  const selectedGroupName =
-    activeGroupId === "all"
-      ? "All groups"
-      : (groups.find((group) => group.id === activeGroupId)?.name ?? "All groups");
+  const groupIds = useMemo(() => groups.map((group) => group.id), [groups]);
+  const validSelectedGroupIds = useMemo(
+    () => selectedGroupIds.filter((groupId) => groupIds.includes(groupId)),
+    [groupIds, selectedGroupIds],
+  );
+  const isAllGroups =
+    groupIds.length === 0 ||
+    validSelectedGroupIds.length === 0 ||
+    validSelectedGroupIds.length === groupIds.length;
+  const activeGroupIds = isAllGroups ? groupIds : validSelectedGroupIds;
+  const selectedGroupName = isAllGroups
+    ? "All groups"
+    : validSelectedGroupIds.length === 1
+      ? (groups.find((group) => group.id === validSelectedGroupIds[0])?.name ?? "All groups")
+      : `${validSelectedGroupIds.length} groups selected`;
+  const activeGroupIdSet = useMemo(() => new Set(activeGroupIds), [activeGroupIds]);
   const scopedExpenses = useMemo(
     () =>
-      activeGroupId === "all"
-        ? expenses
-        : expenses.filter((expense) => expense.group_id === activeGroupId),
-    [activeGroupId, expenses],
+      isAllGroups ? expenses : expenses.filter((expense) => activeGroupIdSet.has(expense.group_id)),
+    [activeGroupIdSet, expenses, isAllGroups],
+  );
+  const scopedExpenseIds = useMemo(
+    () => new Set(scopedExpenses.map((expense) => expense.id)),
+    [scopedExpenses],
+  );
+  const scopedSplits = useMemo(
+    () => splits.filter((split) => scopedExpenseIds.has(split.expense_id)),
+    [scopedExpenseIds, splits],
   );
   const personalExpenses = useMemo(
-    () => calculatePersonalMonthlyShare(scopedExpenses, splits, userId, monthKey),
-    [monthKey, scopedExpenses, splits, userId],
+    () => calculatePersonalMonthlyShare(scopedExpenses, scopedSplits, userId, monthKey),
+    [monthKey, scopedExpenses, scopedSplits, userId],
   );
   const summary = useMemo(
     () => getSpendingSummary(personalExpenses, monthKey),
@@ -121,6 +143,18 @@ export function SpendingCard({
     setSelected(null);
     setHovered(null);
   };
+  const toggleGroup = (groupId: string) => {
+    setSelectedGroupIds((current) => {
+      const validCurrent = current.filter((id) => groupIds.includes(id));
+      const currentIsAll = validCurrent.length === 0 || validCurrent.length === groupIds.length;
+      const next = currentIsAll
+        ? groupIds.filter((id) => id !== groupId)
+        : validCurrent.includes(groupId)
+          ? validCurrent.filter((id) => id !== groupId)
+          : [...validCurrent, groupId];
+      return next.length === groupIds.length ? groupIds : next;
+    });
+  };
   return (
     <section
       className="glass-panel motion-surface dashboard-insight-card"
@@ -134,22 +168,75 @@ export function SpendingCard({
           </p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-          <label className="insight-badge min-w-0 max-w-[10rem] px-2">
-            <span className="sr-only">Filter spending by group</span>
-            <select
-              value={activeGroupId}
-              onChange={(event) => setSelectedGroupId(event.target.value)}
-              aria-label="Filter spending by group"
-              className="min-w-0 max-w-full cursor-pointer truncate bg-transparent text-[11px] font-semibold outline-none"
-            >
-              <option value="all">All groups</option>
-              {groups.map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="insight-badge min-w-0 max-w-[11rem] gap-1 px-2 font-semibold transition-colors hover:bg-[var(--surface-tint)]"
+                aria-label="Filter spending by group"
+              >
+                <span className="min-w-0 truncate">{selectedGroupName}</span>
+                <ChevronDown size={13} className="shrink-0" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-foreground">Groups</p>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    className="rounded-md px-2 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/10"
+                    onClick={() => setSelectedGroupIds(groupIds)}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md px-2 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-[var(--surface-tint)] hover:text-foreground"
+                    onClick={() => setSelectedGroupIds([])}
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-1">
+                {groups.length === 0 ? (
+                  <p className="px-2 py-3 text-xs text-muted-foreground">No groups available.</p>
+                ) : (
+                  groups.map((group) => {
+                    const checked = isAllGroups || validSelectedGroupIds.includes(group.id);
+                    return (
+                      <label
+                        key={group.id}
+                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-xs transition-colors hover:bg-[var(--surface-tint)]"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleGroup(group.id)}
+                          className="sr-only"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                            checked
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-transparent"
+                          }`}
+                        >
+                          {checked && <Check size={11} strokeWidth={3} />}
+                        </span>
+                        <span className="min-w-0 truncate">{group.name}</span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+              <p className="mt-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+                {isAllGroups ? "All groups included" : `${validSelectedGroupIds.length} selected`}
+              </p>
+            </PopoverContent>
+          </Popover>
           <button
             type="button"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-[var(--surface-tint)] hover:text-foreground"
