@@ -235,22 +235,9 @@ function GroupsHome() {
               }
             />
           </div>
-          <div
-            className="bento-enter min-w-0 xl:col-span-5"
-            style={{ "--item-index": 1 } as CSSProperties}
-          >
-            <SpendingCard
-              expenses={expenses}
-              splits={splitsQuery.data ?? []}
-              groups={groups}
-              userId={userId}
-              state={spendingState}
-              retry={() => void Promise.all([expensesQuery.refetch(), splitsQuery.refetch()])}
-            />
-          </div>
           <section
             className="glass-panel motion-surface bento-enter min-w-0 p-5 xl:col-span-7"
-            style={{ "--item-index": 2 } as CSSProperties}
+            style={{ "--item-index": 1 } as CSSProperties}
             aria-label="Your groups"
           >
             <div className="flex items-baseline justify-between">
@@ -351,6 +338,19 @@ function GroupsHome() {
               )}
             </div>
           </section>
+          <div
+            className="bento-enter min-w-0 xl:col-span-5"
+            style={{ "--item-index": 2 } as CSSProperties}
+          >
+            <SpendingCard
+              expenses={expenses}
+              splits={splitsQuery.data ?? []}
+              groups={groups}
+              userId={userId}
+              state={spendingState}
+              retry={() => void Promise.all([expensesQuery.refetch(), splitsQuery.refetch()])}
+            />
+          </div>
           <div
             className="bento-enter min-w-0 self-start xl:col-span-5"
             style={{ "--item-index": 3 } as CSSProperties}
