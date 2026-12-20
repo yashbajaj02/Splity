@@ -312,6 +312,7 @@ html[data-theme="light"] {
 
   html,
   body {
+    min-height: 100dvh;
     max-width: 100vw;
     overflow-x: hidden;
     background-color: var(--color-background);
