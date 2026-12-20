@@ -192,17 +192,17 @@ export function ActivityDetailsSheet({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-w-md w-full mx-auto max-h-[85vh] rounded-t-[24px]">
+      <DrawerContent className="mx-auto w-full max-w-md rounded-t-[24px]">
         <DrawerHeader className="px-4 sm:px-6 pt-3 pb-4 text-left border-b border-border/50">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <DrawerTitle className="font-display text-lg sm:text-xl font-bold truncate flex items-center gap-2">
+              <DrawerTitle className="flex min-w-0 items-center gap-2 font-display text-lg font-bold sm:text-xl">
                 {isPayment ? (
                   <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />
                 ) : (
                   <Receipt className="h-5 w-5 text-primary shrink-0" />
                 )}
-                <span className="truncate">
+                <span className="min-w-0 break-words leading-snug">
                   {isPayment
                     ? "Payment Details"
                     : isExpense
@@ -215,7 +215,7 @@ export function ActivityDetailsSheet({
               )}
             </div>
 
-            <div className="flex items-center gap-1 bg-secondary/60 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-medium text-muted-foreground shrink-0">
+            <div className="flex shrink-0 items-center gap-1 rounded-full bg-secondary/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:px-2.5 sm:py-1 sm:text-[11px]">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" />
               Private View
             </div>
@@ -242,7 +242,10 @@ export function ActivityDetailsSheet({
                       <p className="text-xs text-muted-foreground">Added by</p>
                       <div className="flex items-center gap-2 mt-1">
                         <Avatar className="h-6 w-6 shrink-0 shadow-2xs">
-                          <AvatarImage src={item.payerAvatarUrl || undefined} alt={item.payerName} />
+                          <AvatarImage
+                            src={item.payerAvatarUrl || undefined}
+                            alt={item.payerName}
+                          />
                           <AvatarFallback className="bg-primary/10 text-primary font-bold text-[10px]">
                             {getInitials(item.payerName, "U")}
                           </AvatarFallback>

@@ -2,7 +2,11 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
-import { CATEGORY_CONFIG, getExpenseCategory, type ExpenseCategory } from "@/components/CategoryIcon";
+import {
+  CATEGORY_CONFIG,
+  getExpenseCategory,
+  type ExpenseCategory,
+} from "@/components/CategoryIcon";
 import { formatCurrency } from "@/lib/debt";
 import type { Expense, Group } from "@/lib/app-types";
 import { cn } from "@/lib/utils";
@@ -149,7 +153,9 @@ export function DashboardAnalyticsGraphs({
                       strokeLinecap="butt"
                       strokeDasharray={`${Math.max(2, seg.length - 1.5)} ${CIRCUMFERENCE}`}
                       strokeDashoffset={-seg.offset}
-                      initial={instant ? false : { opacity: 0, strokeDasharray: `0 ${CIRCUMFERENCE}` }}
+                      initial={
+                        instant ? false : { opacity: 0, strokeDasharray: `0 ${CIRCUMFERENCE}` }
+                      }
                       animate={{
                         opacity: activeCat && !isActive ? 0.38 : 1,
                         strokeDasharray: `${Math.max(2, seg.length - 1.5)} ${CIRCUMFERENCE}`,
@@ -200,10 +206,10 @@ export function DashboardAnalyticsGraphs({
                     )}
                   >
                     <span className="category-dot shrink-0" data-category={item.category} />
-                    <span className="min-w-0 flex-1 truncate text-left font-medium text-foreground">
+                    <span className="min-w-0 flex-1 break-words text-left font-medium leading-snug text-foreground">
                       {CATEGORY_CONFIG[item.category].label}
                     </span>
-                    <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-foreground">
                       {formatCurrency(item.amount)}
                     </span>
                   </button>
@@ -222,7 +228,9 @@ export function DashboardAnalyticsGraphs({
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-semibold">Spending by group</h2>
-            <p className="text-xs text-muted-foreground">Real group totals &amp; your net balance</p>
+            <p className="text-xs text-muted-foreground">
+              Real group totals &amp; your net balance
+            </p>
           </div>
           <span className="insight-badge tabular-nums">{groups.length} groups</span>
         </div>
@@ -232,7 +240,8 @@ export function DashboardAnalyticsGraphs({
         ) : (
           <div className="mt-5 space-y-3.5">
             {groupSpendData.items.slice(0, 6).map((g, i) => {
-              const pct = groupSpendData.maxAmount > 0 ? (g.amount / groupSpendData.maxAmount) * 100 : 0;
+              const pct =
+                groupSpendData.maxAmount > 0 ? (g.amount / groupSpendData.maxAmount) * 100 : 0;
               return (
                 <Link
                   key={g.id}

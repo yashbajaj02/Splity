@@ -34,7 +34,8 @@ export function CreateGroupModal({
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: () => createGroup(userId, name.trim(), description.trim() || null, avatarUrl || null),
+    mutationFn: () =>
+      createGroup(userId, name.trim(), description.trim() || null, avatarUrl || null),
     onSuccess: () => {
       toast.success("Group created!");
       queryClient.invalidateQueries({ queryKey: ["my-groups", userId] });
@@ -67,10 +68,21 @@ export function CreateGroupModal({
               <AvatarImage src={avatarUrl || undefined} alt="Group photo" />
               <AvatarFallback className="rounded-2xl bg-primary/10 text-primary">GP</AvatarFallback>
             </Avatar>
-            <button type="button" onClick={() => setPickerOpen(true)} className="text-xs font-semibold text-primary">Choose group photo</button>
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="text-xs font-semibold text-primary"
+            >
+              Choose group photo
+            </button>
           </div>
-          <AvatarPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} kind="group"
-            value={avatarUrl} onSave={url => setAvatarUrl(url ?? "")} />
+          <AvatarPickerDialog
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            kind="group"
+            value={avatarUrl}
+            onSave={(url) => setAvatarUrl(url ?? "")}
+          />
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground">Group name</Label>
             <Input
@@ -82,7 +94,9 @@ export function CreateGroupModal({
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground">Description (optional)</Label>
+            <Label className="text-xs font-semibold text-muted-foreground">
+              Description (optional)
+            </Label>
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}

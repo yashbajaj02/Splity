@@ -1,5 +1,9 @@
-import type { DebtTransfer, Expense, ExpenseSplit } from "./app-types";
-import { isSettlementExpense } from "./api";
+import type { DebtTransfer, Expense, ExpenseSplit } from "./app-types.ts";
+
+function isSettlementExpense(cleanDescription: string): boolean {
+  const descLower = cleanDescription.toLowerCase();
+  return descLower === "upi settlement" || descLower === "cash settlement";
+}
 
 export function getCleanExpenseDescription(rawDescription: string): string {
   if (!rawDescription) return "";
@@ -46,7 +50,11 @@ export function computePairwiseLedger(
   splitsByExpense: Record<string, ExpenseSplit[]>,
   debtTransfers: DebtTransfer[] = [],
 ): PairwiseLedgerResult {
-  if (!currentUserId || !counterpartyId || (allExpenses.length === 0 && debtTransfers.length === 0)) {
+  if (
+    !currentUserId ||
+    !counterpartyId ||
+    (allExpenses.length === 0 && debtTransfers.length === 0)
+  ) {
     return {
       items: [],
       totalExpensesCount: 0,
@@ -153,9 +161,7 @@ export function computePairwiseLedger(
       // middle -> creditor decreases by amount
       netDelta = currentUserId === middle ? +amount : -amount;
       paidBy = middle;
-      label = transfer.note?.trim()
-        ? `Debt transfer • ${transfer.note.trim()}`
-        : "Debt transfer";
+      label = transfer.note?.trim() ? `Debt transfer • ${transfer.note.trim()}` : "Debt transfer";
     } else if (
       (currentUserId === newDebtor && counterpartyId === middle) ||
       (currentUserId === middle && counterpartyId === newDebtor)
@@ -163,9 +169,7 @@ export function computePairwiseLedger(
       // newDebtor -> middle decreases by amount
       netDelta = currentUserId === newDebtor ? +amount : -amount;
       paidBy = newDebtor;
-      label = transfer.note?.trim()
-        ? `Debt transfer • ${transfer.note.trim()}`
-        : "Debt transfer";
+      label = transfer.note?.trim() ? `Debt transfer • ${transfer.note.trim()}` : "Debt transfer";
     } else if (
       (currentUserId === newDebtor && counterpartyId === creditor) ||
       (currentUserId === creditor && counterpartyId === newDebtor)

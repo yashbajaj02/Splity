@@ -3,8 +3,8 @@ export function renderErrorPage(error?: unknown): string {
     error instanceof Error
       ? `${error.name}: ${error.message}\n\n${error.stack || ""}`
       : error
-      ? JSON.stringify(error, null, 2)
-      : "";
+        ? JSON.stringify(error, null, 2)
+        : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -37,4 +37,3 @@ export function renderErrorPage(error?: unknown): string {
   </body>
 </html>`;
 }
-

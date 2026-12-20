@@ -17,11 +17,17 @@ import {
 } from "@/lib/api";
 import { computeExpenseBreakdown } from "@/lib/breakdown";
 import type { Expense, ExpenseSplit } from "@/lib/app-types";
+import { DEFAULT_CURRENCY, formatCurrency } from "@/lib/currency";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
-function buildUpiQrValue(payeeUpiId: string, amount: number, note?: string): string {
-  const parts = [`pa=${payeeUpiId}`, `am=${amount.toFixed(2)}`, `cu=INR`];
+function buildUpiQrValue(
+  payeeUpiId: string,
+  amount: number,
+  currency: string,
+  note?: string,
+): string {
+  const parts = [`pa=${payeeUpiId}`, `am=${amount.toFixed(2)}`, `cu=${currency}`];
   if (note) parts.push(`tn=${encodeURIComponent(note)}`);
   return `upi://pay?${parts.join("&")}`;
 }
@@ -36,6 +42,7 @@ export function QrPayDialog({
   payeeName,
   payeeUpiId,
   amount,
+  currency = DEFAULT_CURRENCY,
   baseAmount,
   note,
   currentUserId,
@@ -47,6 +54,7 @@ export function QrPayDialog({
   payeeName: string;
   payeeUpiId: string | null;
   amount: number;
+  currency?: string;
   baseAmount?: number;
   note?: string;
   currentUserId?: string;
@@ -143,7 +151,7 @@ export function QrPayDialog({
   const currentAmount = amount;
 
   const qrValue = payeeUpiId
-    ? buildUpiQrValue(payeeUpiId, currentAmount, note)
+    ? buildUpiQrValue(payeeUpiId, currentAmount, currency, note)
     : `splity:no-upi:${payeeName}`;
 
   const filename = `Splity_QR_${sanitizeFilename(payeeName.replace(/^@/, ""))}_${currentAmount.toFixed(2)}.png`;
@@ -215,7 +223,7 @@ export function QrPayDialog({
           <DialogHeader className="px-6 py-4 border-b border-border/50 shrink-0">
             <DialogTitle className="font-display text-lg">Pay {payeeName}</DialogTitle>
             <p className="text-2xl font-display font-bold text-foreground mt-1">
-              ₹{currentAmount.toFixed(2)}
+              {formatCurrency(currentAmount, currency)}
             </p>
           </DialogHeader>
 
@@ -277,12 +285,12 @@ export function QrPayDialog({
                             </div>
                             <div className="flex justify-between items-center mt-1">
                               <p className="text-xs text-muted-foreground">
-                                Your Share: ₹{e.yourShare.toFixed(2)}
+                                Your Share: {formatCurrency(e.yourShare, currency)}
                               </p>
                               <p
                                 className={`text-xs font-medium ${isPaidByMe ? "text-primary dark:text-primary" : "text-destructive"}`}
                               >
-                                Pending: ₹{e.remainingAmount.toFixed(2)}
+                                Pending: {formatCurrency(e.remainingAmount, currency)}
                               </p>
                             </div>
 
@@ -295,7 +303,7 @@ export function QrPayDialog({
                                     className="flex justify-between items-center px-2 py-1 rounded bg-secondary/60 border border-border/60"
                                   >
                                     <p className="text-[10px] text-foreground/80 font-medium">
-                                      Paid ₹{p.amount.toFixed(2)}
+                                      Paid {formatCurrency(p.amount, currency)}
                                     </p>
                                     <p className="text-[9px] text-muted-foreground">
                                       {p.date ? format(new Date(p.date), "d MMM • h:mm a") : ""}

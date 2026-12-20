@@ -3,7 +3,7 @@ import { getSyncQueueItems } from "@/lib/offline-db";
 
 export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== "undefined" ? navigator.onLine : true
+    typeof navigator !== "undefined" ? navigator.onLine : true,
   );
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
 

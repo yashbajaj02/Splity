@@ -48,8 +48,8 @@ export function ProfileForm({
       const url = await uploadToCloudinary(file, "splity/profiles");
       setAvatarUrl(url);
       toast.success("Avatar uploaded successfully");
-    } catch (err: any) {
-      toast.error(err.message || "Upload failed");
+    } catch (err: unknown) {
+      toast.error(getCleanErrorMessage(err));
     } finally {
       setIsUploading(false);
     }
@@ -107,11 +107,13 @@ export function ProfileForm({
     >
       {showAvatar && (
         <div className="flex flex-col items-center gap-1.5 rounded-xl bg-secondary/45 px-4 py-3 text-center">
-          <div 
+          <div
             className="relative cursor-pointer group"
             onClick={() => !isUploading && fileInputRef.current?.click()}
           >
-            <Avatar className={`h-16 w-16 border border-border transition-opacity ${isUploading ? 'opacity-50' : 'group-hover:opacity-80'}`}>
+            <Avatar
+              className={`h-16 w-16 border border-border transition-opacity ${isUploading ? "opacity-50" : "group-hover:opacity-80"}`}
+            >
               <AvatarImage src={avatarUrl || undefined} alt={fullName || email} />
               <AvatarFallback className="bg-card font-display text-lg text-primary">
                 {getInitials(fullName, email)}
@@ -122,10 +124,10 @@ export function ProfileForm({
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
             )}
-            <input 
-              type="file" 
-              accept="image/*" 
-              className="hidden" 
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
               ref={fileInputRef}
               onChange={handleFileChange}
             />

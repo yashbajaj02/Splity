@@ -14,7 +14,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/debt";
-import { parseLocalExpenseDrafts } from "@/lib/groq-tools";
+import {
+  cleanExpenseDescription,
+  matchParticipantNames,
+  parseLocalExpenseDrafts,
+} from "@/lib/groq-tools";
 import {
   addExpense,
   getCleanMemberName,
@@ -214,18 +218,23 @@ export function AddExpenseDialog({
     } else {
       setItems((prev) => {
         if (prev.length === 0) {
-          const base = createDefaultExpenseItem(userId, members.map((m) => m.id));
+          const base = createDefaultExpenseItem(
+            userId,
+            members.map((m) => m.id),
+          );
           if (initialDraft) {
-            return [{
-              ...base,
-              description: initialDraft.description ?? base.description,
-              amount: initialDraft.amount ?? base.amount,
-              splitMode: initialDraft.splitMode ?? base.splitMode,
-              participants:
-                initialDraft.participants && initialDraft.participants.length > 0
-                  ? initialDraft.participants
-                  : base.participants,
-            }];
+            return [
+              {
+                ...base,
+                description: initialDraft.description ?? base.description,
+                amount: initialDraft.amount ?? base.amount,
+                splitMode: initialDraft.splitMode ?? base.splitMode,
+                participants:
+                  initialDraft.participants && initialDraft.participants.length > 0
+                    ? initialDraft.participants
+                    : base.participants,
+              },
+            ];
           }
           return [base];
         }
@@ -254,11 +263,13 @@ export function AddExpenseDialog({
       const memberNames = members.map((m) => m.name);
       const allMemberIds = members.map((m) => m.id);
       const drafts = parseLocalExpenseDrafts(raw, groups ?? [], memberNames);
-      const matchIds = (names: string[]) => {
-        const matched = members
-          .filter((m) => names.some((n) => n.toLowerCase() === m.name.toLowerCase()))
-          .map((m) => m.id);
-        return matched.length > 0 ? Array.from(new Set([userId, ...matched])) : [...allMemberIds];
+      const matchIds = (names: string[], hasExplicitParticipants: boolean) => {
+        if (!hasExplicitParticipants) return [...allMemberIds];
+        const matchedNames = matchParticipantNames(names, memberNames);
+        return members
+          .filter((member) => matchedNames.includes(member.name))
+          .map((member) => member.id)
+          .filter((id, index, ids) => ids.indexOf(id) === index);
       };
 
       // Multi-item one-line batch: populate separate reviewable cards immediately.
@@ -271,7 +282,7 @@ export function AddExpenseDialog({
           description: d.description,
           amount: d.amount,
           splitMode: d.splitMode,
-          participants: matchIds(d.matchedParticipantNames),
+          participants: matchIds(d.matchedParticipantNames, d.hasExplicitParticipants),
         }));
         const draftTotal = nextItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
         setItems(nextItems);
@@ -290,46 +301,84 @@ export function AddExpenseDialog({
       let description = local.description;
       let amount = local.amount;
       let sourceLabel = "Filled locally";
+      let fallbackReason: string | null = null;
+      let aiParticipantNames: string[] = [];
 
       try {
         const statusRes = await fetch("/api/groq");
-        const status = (await statusRes.json()) as { configured?: boolean };
-        if (status.configured) {
+        const status = (await statusRes.json().catch(() => ({}))) as {
+          configured?: boolean;
+          error?: string;
+          setupHint?: string;
+        };
+        if (!statusRes.ok) {
+          fallbackReason = status.error || `status endpoint returned HTTP ${statusRes.status}`;
+        } else if (!status.configured) {
+          fallbackReason = status.error || status.setupHint || "GROQ_API_KEY is not configured";
+        } else {
           const res = await fetch("/api/groq", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
-              messages: [
-                {
-                  role: "user",
-                  content: `Parse this expense into a draft using parse_expense_draft: "${raw}"`,
-                },
-              ],
+              intent: "parse_expense_draft",
+              text: raw,
               context: {
                 totalOwe: 0,
                 totalOwed: 0,
                 groups: groups ?? [],
                 balances: [],
                 expenses: [],
+                members: members.map((member) => ({ id: member.id, name: member.name })),
               },
             }),
           });
           const data = (await res.json()) as {
-            toolsUsed?: { name: string; result?: { description?: string; amount?: number; groupId?: string | null } }[];
+            error?: string;
+            toolsUsed?: {
+              name: string;
+              result?: {
+                description?: string;
+                amount?: number;
+                groupId?: string | null;
+                participantNames?: string[];
+              };
+            }[];
           };
-          const draft = data.toolsUsed?.find((t) => t.name === "parse_expense_draft")?.result;
-          if (draft) {
-            if (draft.description) description = draft.description;
-            if (draft.amount && Number(draft.amount) > 0) amount = String(draft.amount);
-            if (draft.groupId && needsGroupPicker) setSelectedGroupId(draft.groupId);
-            sourceLabel = "Filled by Groq";
+          if (!res.ok || data.error) {
+            fallbackReason = data.error || `Groq endpoint returned HTTP ${res.status}`;
+          } else {
+            const draft = data.toolsUsed?.find((t) => t.name === "parse_expense_draft")?.result;
+            if (!draft) {
+              fallbackReason = "Groq did not return a parse_expense_draft result";
+            } else {
+              if (draft.description) {
+                const cleanedDescription = cleanExpenseDescription(
+                  draft.description,
+                  local.matchedParticipantNames,
+                );
+                description = cleanedDescription
+                  ? cleanedDescription.charAt(0).toUpperCase() + cleanedDescription.slice(1)
+                  : local.description;
+              }
+              if (Array.isArray(draft.participantNames)) {
+                aiParticipantNames = matchParticipantNames(draft.participantNames, memberNames);
+              }
+              if (draft.amount && Number(draft.amount) > 0) amount = String(draft.amount);
+              if (draft.groupId && needsGroupPicker) setSelectedGroupId(draft.groupId);
+              sourceLabel = "Filled by Groq";
+            }
           }
         }
-      } catch {
-        // Keep deterministic local draft when offline or /api/groq is unavailable.
+      } catch (error) {
+        fallbackReason = getCleanErrorMessage(error);
       }
 
-      const nextParticipants = matchIds(local.matchedParticipantNames);
+      const participantNames =
+        aiParticipantNames.length > 0 ? aiParticipantNames : local.matchedParticipantNames;
+      const nextParticipants = matchIds(
+        participantNames,
+        local.hasExplicitParticipants || aiParticipantNames.length > 0,
+      );
       setItems((prev) => {
         const first = prev[0] ?? createDefaultExpenseItem(userId, allMemberIds);
         const updated: ExpenseItem = {
@@ -342,10 +391,15 @@ export function AddExpenseDialog({
       });
       const amtNum = Number(amount) || 0;
       const saveLabel = items.length > 1 ? `Add ${items.length} expenses` : "Add expense";
+      const fallbackNote = fallbackReason ? ` Groq fallback reason: ${fallbackReason}.` : "";
       setQuickStatus(
-        `${sourceLabel} into Expense #1${amtNum > 0 ? ` (${formatCurrency(amtNum)})` : ""} — review & click "${saveLabel}" at the bottom to save.`,
+        `${sourceLabel} into Expense #1${amtNum > 0 ? ` (${formatCurrency(amtNum)})` : ""} — review & click "${saveLabel}" at the bottom to save.${fallbackNote}`,
       );
-      toast.success(`${sourceLabel} — review and confirm before saving`);
+      if (fallbackReason) {
+        toast.warning(`Filled locally — ${fallbackReason}`);
+      } else {
+        toast.success(`${sourceLabel} — review and confirm before saving`);
+      }
     } finally {
       setQuickFilling(false);
     }
@@ -358,11 +412,22 @@ export function AddExpenseDialog({
   }, [open, groups, fixedGroupId, mode]);
 
   const resetForm = () => {
-    setItems([createDefaultExpenseItem(userId, members.map((m) => m.id))]);
+    setItems([
+      createDefaultExpenseItem(
+        userId,
+        members.map((m) => m.id),
+      ),
+    ]);
   };
 
   const handleAddItem = () => {
-    setItems((prev) => [...prev, createDefaultExpenseItem(userId, members.map((m) => m.id))]);
+    setItems((prev) => [
+      ...prev,
+      createDefaultExpenseItem(
+        userId,
+        members.map((m) => m.id),
+      ),
+    ]);
   };
 
   const handleDuplicateItem = (index: number) => {
@@ -405,7 +470,10 @@ export function AddExpenseDialog({
     setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== index)));
   };
 
-  const updateItem = (index: number, updater: Partial<ExpenseItem> | ((prev: ExpenseItem) => ExpenseItem)) => {
+  const updateItem = (
+    index: number,
+    updater: Partial<ExpenseItem> | ((prev: ExpenseItem) => ExpenseItem),
+  ) => {
     setItems((prev) => {
       const next = [...prev];
       if (typeof updater === "function") {
@@ -544,11 +612,13 @@ export function AddExpenseDialog({
       const key = ["my-expenses", userId] as const;
       const cacheKey = `all_my_expenses:${userId}`;
       const merge = (previous: Expense[]) => {
-        const ids = new Set(expenses.map(expense => expense.id));
-        return [...expenses, ...previous.filter(expense => !ids.has(expense.id))]
-          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 100);
+        const ids = new Set(expenses.map((expense) => expense.id));
+        return [...expenses, ...previous.filter((expense) => !ids.has(expense.id))]
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+          .slice(0, 100);
       };
-      const previous = queryClient.getQueryData<Expense[]>(key) ?? getWarmCache<Expense[]>(cacheKey);
+      const previous =
+        queryClient.getQueryData<Expense[]>(key) ?? getWarmCache<Expense[]>(cacheKey);
       if (previous || !navigator.onLine) {
         const next = merge(previous ?? []);
         queryClient.setQueryData(key, next);
@@ -594,7 +664,7 @@ export function AddExpenseDialog({
         {/* Same Row Header: Title + Add More Button + Close (X) Button */}
         <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-border shrink-0 flex items-center justify-between gap-2 bg-card">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <h2 className="font-display text-base sm:text-lg font-bold text-foreground whitespace-nowrap">
+            <h2 className="min-w-0 flex-1 truncate font-display text-base font-bold text-foreground sm:text-lg">
               {mode === "edit" ? "Edit Expense" : "Add an Expense"}
             </h2>
             {items.length > 1 && (
@@ -609,7 +679,7 @@ export function AddExpenseDialog({
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="inline-flex h-8 items-center gap-1 px-3 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
+                className="inline-flex h-10 items-center gap-1 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground transition-all shadow-xs cursor-pointer active:scale-95 shrink-0 hover:bg-primary/90"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span className="whitespace-nowrap">Add More</span>
@@ -635,7 +705,10 @@ export function AddExpenseDialog({
         >
           {mode !== "edit" && (
             <div className="space-y-1.5 rounded-2xl border border-primary/20 bg-primary/10 p-2.5">
-              <label htmlFor="quick-add-expense" className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
+              <label
+                htmlFor="quick-add-expense"
+                className="flex items-center gap-1.5 text-[11px] font-semibold text-primary"
+              >
                 <Sparkles className="h-3.5 w-3.5" /> Quick fill (AI / smart parser)
               </label>
               <div className="flex items-center gap-1.5">
@@ -697,7 +770,9 @@ export function AddExpenseDialog({
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
           ) : members.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">No members in this group yet.</p>
+            <p className="text-sm text-muted-foreground text-center py-4">
+              No members in this group yet.
+            </p>
           ) : (
             <div className="space-y-2.5">
               {items.length > 1 && (
@@ -718,436 +793,454 @@ export function AddExpenseDialog({
                 </div>
               )}
               <div
-                className={
-                  items.length > 1
-                    ? "grid grid-cols-1 md:grid-cols-2 gap-3"
-                    : "space-y-3"
-                }
+                className={items.length > 1 ? "grid grid-cols-1 md:grid-cols-2 gap-3" : "space-y-3"}
               >
-              {items.map((item, index) => {
-                const totalAmount = Number(item.amount) || 0;
-                const allocatedAmountSum = item.participants.reduce(
-                  (sum, pid) => sum + (Number(item.customAmounts[pid]) || 0),
-                  0,
-                );
-                const amountRemaining = Math.round((totalAmount - allocatedAmountSum) * 100) / 100;
+                {items.map((item, index) => {
+                  const totalAmount = Number(item.amount) || 0;
+                  const allocatedAmountSum = item.participants.reduce(
+                    (sum, pid) => sum + (Number(item.customAmounts[pid]) || 0),
+                    0,
+                  );
+                  const amountRemaining =
+                    Math.round((totalAmount - allocatedAmountSum) * 100) / 100;
 
-                const allocatedPercentageSum = item.participants.reduce(
-                  (sum, pid) => sum + (Number(item.customPercentages[pid]) || 0),
-                  0,
-                );
-                const percentageRemaining = Math.round((100 - allocatedPercentageSum) * 10) / 10;
+                  const allocatedPercentageSum = item.participants.reduce(
+                    (sum, pid) => sum + (Number(item.customPercentages[pid]) || 0),
+                    0,
+                  );
+                  const percentageRemaining = Math.round((100 - allocatedPercentageSum) * 10) / 10;
 
-                const allSelected =
-                  members.length > 0 && item.participants.length === members.length;
+                  const allSelected =
+                    members.length > 0 && item.participants.length === members.length;
 
-                const isTrailingOddCard =
-                  items.length >= 3 && items.length % 2 === 1 && index === items.length - 1;
+                  const isTrailingOddCard =
+                    items.length >= 3 && items.length % 2 === 1 && index === items.length - 1;
 
-                return (
-                  <div
-                    key={item.id}
-                    className={`min-w-0 space-y-2.5 transition-all ${
-                      items.length > 1
-                        ? `p-3.5 rounded-2xl border border-border bg-secondary/70${isTrailingOddCard ? " md:col-span-2" : ""}`
-                        : ""
-                    }`}
-                  >
-                    {items.length > 1 && (
-                      <div className="flex items-center justify-between pb-1.5 border-b border-border">
-                        <span className="text-xs font-bold text-foreground">
-                          Expense #{index + 1}
-                        </span>
-                        <div className="flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleDuplicateItem(index)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
-                            title="Duplicate expense"
-                            aria-label={`Duplicate expense ${index + 1}`}
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(index)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
-                            title="Remove expense"
-                            aria-label={`Remove expense ${index + 1}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                  return (
+                    <div
+                      key={item.id}
+                      className={`min-w-0 space-y-2.5 transition-all ${
+                        items.length > 1
+                          ? `p-3.5 rounded-2xl border border-border bg-secondary/70${isTrailingOddCard ? " md:col-span-2" : ""}`
+                          : ""
+                      }`}
+                    >
+                      {items.length > 1 && (
+                        <div className="flex items-center justify-between pb-1.5 border-b border-border">
+                          <span className="text-xs font-bold text-foreground">
+                            Expense #{index + 1}
+                          </span>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateItem(index)}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
+                              title="Duplicate expense"
+                              aria-label={`Duplicate expense ${index + 1}`}
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(index)}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
+                              title="Remove expense"
+                              aria-label={`Remove expense ${index + 1}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {/* Description */}
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-muted-foreground">Description</label>
-                      <Input
-                        value={item.description}
-                        onChange={(e) => updateItem(index, { description: e.target.value })}
-                        placeholder="Dinner, cab, groceries..."
-                        required
-                        className="rounded-xl border-border bg-card h-9 text-sm"
-                      />
-                    </div>
-
-                    {/* Row: Side-by-Side 2 Columns (Amount + Paid by) */}
-                    <div className="grid grid-cols-2 gap-2">
-                      {/* Column 1: Amount */}
-                      <div className="space-y-1 min-w-0">
-                        <label className="text-xs font-semibold text-muted-foreground truncate block">
-                          Amount (₹)
+                      {/* Description */}
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-muted-foreground">
+                          Description
                         </label>
                         <Input
-                          type="number"
-                          inputMode="decimal"
-                          step="0.01"
-                          min="0"
-                          value={item.amount}
-                          onChange={(e) => updateItem(index, { amount: e.target.value })}
-                          placeholder="0.00"
+                          value={item.description}
+                          onChange={(e) => updateItem(index, { description: e.target.value })}
+                          placeholder="Dinner, cab, groceries..."
                           required
-                          className="rounded-xl border-border bg-card text-sm font-bold h-9"
+                          className="rounded-xl border-border bg-card h-9 text-sm"
                         />
                       </div>
 
-                      {/* Column 2: Paid by (Fixed to logged-in user only) */}
-                      <div className="space-y-1 min-w-0">
-                        <label className="text-xs font-semibold text-muted-foreground truncate block">
-                          Paid by
-                        </label>
-                        <div
-                          className="flex h-9 w-full items-center gap-2 rounded-xl border border-border bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground select-none shadow-2xs"
-                          title="Paid by you"
-                        >
-                          <Avatar className="w-5 h-5 rounded-full shrink-0 shadow-2xs">
-                            <AvatarImage src={currentUser.avatar_url || undefined} alt={currentUser.name} />
-                            <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px]">
-                              {getInitials(currentUser.name, "U")}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="truncate">{currentUser.name}</span>
+                      {/* Row: Side-by-Side 2 Columns (Amount + Paid by) */}
+                      <div className="grid grid-cols-2 gap-2">
+                        {/* Column 1: Amount */}
+                        <div className="space-y-1 min-w-0">
+                          <label className="text-xs font-semibold text-muted-foreground truncate block">
+                            Amount (₹)
+                          </label>
+                          <Input
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            value={item.amount}
+                            onChange={(e) => updateItem(index, { amount: e.target.value })}
+                            placeholder="0.00"
+                            required
+                            className="rounded-xl border-border bg-card text-sm font-bold h-9"
+                          />
                         </div>
-                      </div>
-                    </div>
 
-                    {/* Split Method Bar with Arrow Up/Down Toggle */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-muted-foreground">Split Method</label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateItem(index, (prev) => ({
-                              ...prev,
-                              isSplitOpen: !prev.isSplitOpen,
-                            }))
-                          }
-                          className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary cursor-pointer select-none"
-                        >
-                          <span>
-                            {item.splitMode === "equal"
-                              ? "Equal"
-                              : item.splitMode === "amount"
-                                ? "Amount"
-                                : "Percentage"}
-                          </span>
-                          {item.isSplitOpen ? (
-                            <ChevronUp className="w-3.5 h-3.5 stroke-[2.5]" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
-                          )}
-                        </button>
-                      </div>
-
-                      {/* Collapsible Tabs: Only Equal, Amount, Percentage toggled by Arrow */}
-                      {item.isSplitOpen && (
-                        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-secondary p-1 text-xs font-semibold animate-in fade-in-50 duration-150">
-                          <button
-                            type="button"
-                            onClick={() => handleSetSplitMode(index, "equal")}
-                            className={`rounded-xl py-1.5 px-2.5 transition-all duration-200 cursor-pointer ${
-                              item.splitMode === "equal"
-                                ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
+                        {/* Column 2: Paid by (Fixed to logged-in user only) */}
+                        <div className="space-y-1 min-w-0">
+                          <label className="text-xs font-semibold text-muted-foreground truncate block">
+                            Paid by
+                          </label>
+                          <div
+                            className="flex h-9 w-full items-center gap-2 rounded-xl border border-border bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground select-none shadow-2xs"
+                            title="Paid by you"
                           >
-                            Equal
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSetSplitMode(index, "amount")}
-                            className={`rounded-xl py-1.5 px-2.5 transition-all duration-200 cursor-pointer ${
-                              item.splitMode === "amount"
-                                ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            Amount
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSetSplitMode(index, "percentage")}
-                            className={`rounded-xl py-1.5 px-2.5 transition-all duration-200 cursor-pointer ${
-                              item.splitMode === "percentage"
-                                ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            Percentage
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Persons/Members Split List — Always visible */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-muted-foreground">
-                          {item.splitMode === "equal"
-                            ? "Split equally between"
-                            : item.splitMode === "amount"
-                              ? "Split by exact amount between"
-                              : "Split by percentage between"}
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => toggleAllParticipants(index)}
-                          className="text-xs font-bold text-primary hover:underline cursor-pointer"
-                        >
-                          {allSelected ? "Deselect all" : "Select all"}
-                        </button>
-                      </div>
-
-                      <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-border bg-card p-2">
-                        {members.map((m) => {
-                          const isSelected = item.participants.includes(m.id);
-                          return (
-                            <label
-                              key={m.id}
-                              className="flex cursor-pointer items-center gap-2 text-xs sm:text-sm select-none font-medium text-foreground py-1 px-1.5 rounded-lg hover:bg-secondary transition-colors"
-                            >
-                              <input
-                                type="checkbox"
-                                className="sr-only"
-                                checked={isSelected}
-                                onChange={() => toggleParticipant(index, m.id)}
+                            <Avatar className="w-5 h-5 rounded-full shrink-0 shadow-2xs">
+                              <AvatarImage
+                                src={currentUser.avatar_url || undefined}
+                                alt={currentUser.name}
                               />
-                              <div
-                                aria-hidden="true"
-                                className={`w-4 h-4 sm:w-[18px] sm:h-[18px] rounded-md flex items-center justify-center shrink-0 border transition-all duration-200 ${
-                                  isSelected
-                                    ? "bg-primary border-primary/25 text-primary-foreground"
-                                    : "bg-transparent border-border text-transparent hover:border-slate-400"
-                                }`}
-                              >
-                                <Check
-                                  className={`w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5] transition-transform duration-200 ${
-                                    isSelected ? "scale-100 opacity-100" : "scale-75 opacity-0"
-                                  }`}
-                                />
-                              </div>
-                              <Avatar className="w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full shrink-0 shadow-2xs">
-                                <AvatarImage src={m.avatar_url || undefined} alt={m.name} />
-                                <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px] sm:text-[10px]">
-                                  {getInitials(m.name, "U")}
-                                </AvatarFallback>
-                              </Avatar>
-                              <span className="truncate">{m.name}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Amount Mode Inputs when selected */}
-                    {item.splitMode === "amount" && (
-                      <div className="space-y-2 pt-1 transition-all duration-200">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground font-medium">
-                            Member amounts & notes
-                          </span>
-                          <span
-                            className={`font-semibold ${
-                              Math.abs(amountRemaining) < 0.01
-                                ? "text-primary"
-                                : amountRemaining > 0
-                                  ? "text-warning"
-                                  : "text-destructive"
-                            }`}
-                          >
-                            {Math.abs(amountRemaining) < 0.01
-                              ? "✓ Total matched"
-                              : amountRemaining > 0
-                                ? `₹${amountRemaining.toFixed(2)} remaining`
-                                : `Over by ₹${Math.abs(amountRemaining).toFixed(2)}`}
-                          </span>
+                              <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px]">
+                                {getInitials(currentUser.name, "U")}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="truncate">{currentUser.name}</span>
+                          </div>
                         </div>
-                        <div className="max-h-56 space-y-2.5 overflow-y-auto rounded-xl border border-border bg-card p-3">
-                          {item.participants.length === 0 ? (
-                            <p className="text-xs text-muted-foreground text-center py-2">
-                              Select members above to allocate amounts.
-                            </p>
-                          ) : (
-                            item.participants.map((pid) => {
-                              const m = members.find((x) => x.id === pid);
-                              const displayName = m?.name || "Member";
-                              return (
+                      </div>
+
+                      {/* Split Method Bar with Arrow Up/Down Toggle */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-semibold text-muted-foreground">
+                            Split Method
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateItem(index, (prev) => ({
+                                ...prev,
+                                isSplitOpen: !prev.isSplitOpen,
+                              }))
+                            }
+                            className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary cursor-pointer select-none"
+                          >
+                            <span>
+                              {item.splitMode === "equal"
+                                ? "Equal"
+                                : item.splitMode === "amount"
+                                  ? "Amount"
+                                  : "Percentage"}
+                            </span>
+                            {item.isSplitOpen ? (
+                              <ChevronUp className="w-3.5 h-3.5 stroke-[2.5]" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
+                            )}
+                          </button>
+                        </div>
+
+                        {/* Collapsible Tabs: Only Equal, Amount, Percentage toggled by Arrow */}
+                        {item.isSplitOpen && (
+                          <div className="grid grid-cols-3 gap-1 rounded-2xl bg-secondary p-1 text-xs font-semibold animate-in fade-in-50 duration-150">
+                            <button
+                              type="button"
+                              onClick={() => handleSetSplitMode(index, "equal")}
+                              className={`rounded-xl py-1.5 px-2.5 transition-all duration-200 cursor-pointer ${
+                                item.splitMode === "equal"
+                                  ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              Equal
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSetSplitMode(index, "amount")}
+                              className={`rounded-xl py-1.5 px-2.5 transition-all duration-200 cursor-pointer ${
+                                item.splitMode === "amount"
+                                  ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              Amount
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSetSplitMode(index, "percentage")}
+                              className={`rounded-xl py-1.5 px-2.5 transition-all duration-200 cursor-pointer ${
+                                item.splitMode === "percentage"
+                                  ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              Percentage
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Persons/Members Split List — Always visible */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-semibold text-muted-foreground">
+                            {item.splitMode === "equal"
+                              ? "Split equally between"
+                              : item.splitMode === "amount"
+                                ? "Split by exact amount between"
+                                : "Split by percentage between"}
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleAllParticipants(index)}
+                            className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                          >
+                            {allSelected ? "Deselect all" : "Select all"}
+                          </button>
+                        </div>
+
+                        <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-border bg-card p-2">
+                          {members.map((m) => {
+                            const isSelected = item.participants.includes(m.id);
+                            return (
+                              <label
+                                key={m.id}
+                                className="flex cursor-pointer items-center gap-2 text-xs sm:text-sm select-none font-medium text-foreground py-1 px-1.5 rounded-lg hover:bg-secondary transition-colors"
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="sr-only"
+                                  checked={isSelected}
+                                  onChange={() => toggleParticipant(index, m.id)}
+                                />
                                 <div
-                                  key={pid}
-                                  className="space-y-1.5 rounded-xl bg-secondary p-2.5 border border-border"
+                                  aria-hidden="true"
+                                  className={`w-4 h-4 sm:w-[18px] sm:h-[18px] rounded-md flex items-center justify-center shrink-0 border transition-all duration-200 ${
+                                    isSelected
+                                      ? "bg-primary border-primary/25 text-primary-foreground"
+                                      : "bg-transparent border-border text-transparent hover:border-slate-400"
+                                  }`}
                                 >
-                                  <div className="flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                                      <Avatar className="w-5 h-5 rounded-full shrink-0 shadow-2xs">
-                                        <AvatarImage src={m?.avatar_url || undefined} alt={displayName} />
-                                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px]">
-                                          {getInitials(displayName, "U")}
-                                        </AvatarFallback>
-                                      </Avatar>
-                                      <span className="text-sm font-medium truncate">
-                                        {displayName}
-                                      </span>
+                                  <Check
+                                    className={`w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5] transition-transform duration-200 ${
+                                      isSelected ? "scale-100 opacity-100" : "scale-75 opacity-0"
+                                    }`}
+                                  />
+                                </div>
+                                <Avatar className="w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full shrink-0 shadow-2xs">
+                                  <AvatarImage src={m.avatar_url || undefined} alt={m.name} />
+                                  <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px] sm:text-[10px]">
+                                    {getInitials(m.name, "U")}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span className="truncate">{m.name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Amount Mode Inputs when selected */}
+                      {item.splitMode === "amount" && (
+                        <div className="space-y-2 pt-1 transition-all duration-200">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground font-medium">
+                              Member amounts & notes
+                            </span>
+                            <span
+                              className={`font-semibold ${
+                                Math.abs(amountRemaining) < 0.01
+                                  ? "text-primary"
+                                  : amountRemaining > 0
+                                    ? "text-warning"
+                                    : "text-destructive"
+                              }`}
+                            >
+                              {Math.abs(amountRemaining) < 0.01
+                                ? "✓ Total matched"
+                                : amountRemaining > 0
+                                  ? `₹${amountRemaining.toFixed(2)} remaining`
+                                  : `Over by ₹${Math.abs(amountRemaining).toFixed(2)}`}
+                            </span>
+                          </div>
+                          <div className="max-h-56 space-y-2.5 overflow-y-auto rounded-xl border border-border bg-card p-3">
+                            {item.participants.length === 0 ? (
+                              <p className="text-xs text-muted-foreground text-center py-2">
+                                Select members above to allocate amounts.
+                              </p>
+                            ) : (
+                              item.participants.map((pid) => {
+                                const m = members.find((x) => x.id === pid);
+                                const displayName = m?.name || "Member";
+                                return (
+                                  <div
+                                    key={pid}
+                                    className="space-y-1.5 rounded-xl bg-secondary p-2.5 border border-border"
+                                  >
+                                    <div className="flex items-center justify-between gap-3">
+                                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                                        <Avatar className="w-5 h-5 rounded-full shrink-0 shadow-2xs">
+                                          <AvatarImage
+                                            src={m?.avatar_url || undefined}
+                                            alt={displayName}
+                                          />
+                                          <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px]">
+                                            {getInitials(displayName, "U")}
+                                          </AvatarFallback>
+                                        </Avatar>
+                                        <span className="text-sm font-medium truncate">
+                                          {displayName}
+                                        </span>
+                                      </div>
+                                      <div className="relative w-28 shrink-0">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-medium">
+                                          ₹
+                                        </span>
+                                        <Input
+                                          type="number"
+                                          inputMode="decimal"
+                                          step="0.01"
+                                          min="0"
+                                          placeholder="0.00"
+                                          value={item.customAmounts[pid] ?? ""}
+                                          onChange={(e) =>
+                                            updateItem(index, (prev) => ({
+                                              ...prev,
+                                              customAmounts: {
+                                                ...prev.customAmounts,
+                                                [pid]: e.target.value,
+                                              },
+                                            }))
+                                          }
+                                          className="pl-6 h-8 text-xs font-semibold bg-card"
+                                        />
+                                      </div>
                                     </div>
-                                    <div className="relative w-28 shrink-0">
-                                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-medium">
-                                        ₹
-                                      </span>
+                                    <div className="relative">
                                       <Input
-                                        type="number"
-                                        inputMode="decimal"
-                                        step="0.01"
-                                        min="0"
-                                        placeholder="0.00"
-                                        value={item.customAmounts[pid] ?? ""}
+                                        type="text"
+                                        placeholder={`Optional note for ${displayName}...`}
+                                        value={item.customNotes[pid] ?? ""}
                                         onChange={(e) =>
                                           updateItem(index, (prev) => ({
                                             ...prev,
-                                            customAmounts: {
-                                              ...prev.customAmounts,
+                                            customNotes: {
+                                              ...prev.customNotes,
                                               [pid]: e.target.value,
                                             },
                                           }))
                                         }
-                                        className="pl-6 h-8 text-xs font-semibold bg-card"
+                                        maxLength={200}
+                                        className="h-7 text-xs bg-card/90 placeholder:text-muted-foreground pr-12"
                                       />
+                                      {(item.customNotes[pid]?.length ?? 0) > 0 && (
+                                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-muted-foreground bg-card px-1">
+                                          {item.customNotes[pid]?.length ?? 0}/200
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
-                                  <div className="relative">
-                                    <Input
-                                      type="text"
-                                      placeholder={`Optional note for ${displayName}...`}
-                                      value={item.customNotes[pid] ?? ""}
-                                      onChange={(e) =>
-                                        updateItem(index, (prev) => ({
-                                          ...prev,
-                                          customNotes: {
-                                            ...prev.customNotes,
-                                            [pid]: e.target.value,
-                                          },
-                                        }))
-                                      }
-                                      maxLength={200}
-                                      className="h-7 text-xs bg-card/90 placeholder:text-muted-foreground pr-12"
-                                    />
-                                    {(item.customNotes[pid]?.length ?? 0) > 0 && (
-                                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-muted-foreground bg-card px-1">
-                                        {item.customNotes[pid]?.length ?? 0}/200
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })
-                          )}
+                                );
+                              })
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {/* Percentage Mode Inputs when selected */}
-                    {item.splitMode === "percentage" && (
-                      <div className="space-y-2 pt-1 transition-all duration-200">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground font-medium">Member percentages</span>
-                          <span
-                            className={`font-semibold ${
-                              Math.abs(percentageRemaining) < 0.01
-                                ? "text-primary"
+                      {/* Percentage Mode Inputs when selected */}
+                      {item.splitMode === "percentage" && (
+                        <div className="space-y-2 pt-1 transition-all duration-200">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground font-medium">
+                              Member percentages
+                            </span>
+                            <span
+                              className={`font-semibold ${
+                                Math.abs(percentageRemaining) < 0.01
+                                  ? "text-primary"
+                                  : percentageRemaining > 0
+                                    ? "text-warning"
+                                    : "text-destructive"
+                              }`}
+                            >
+                              {Math.abs(percentageRemaining) < 0.01
+                                ? "✓ 100% matched"
                                 : percentageRemaining > 0
-                                  ? "text-warning"
-                                  : "text-destructive"
-                            }`}
-                          >
-                            {Math.abs(percentageRemaining) < 0.01
-                              ? "✓ 100% matched"
-                              : percentageRemaining > 0
-                                ? `${percentageRemaining.toFixed(1)}% remaining`
-                                : `Over by ${Math.abs(percentageRemaining).toFixed(1)}%`}
-                          </span>
-                        </div>
-                        <div className="max-h-44 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-3">
-                          {item.participants.length === 0 ? (
-                            <p className="text-xs text-muted-foreground text-center py-2">
-                              Select members above to allocate percentages.
-                            </p>
-                          ) : (
-                            item.participants.map((pid) => {
-                              const m = members.find((x) => x.id === pid);
-                              const pctVal = Number(item.customPercentages[pid] || 0);
-                              const calculatedAmt = totalAmount > 0 ? (totalAmount * pctVal) / 100 : 0;
+                                  ? `${percentageRemaining.toFixed(1)}% remaining`
+                                  : `Over by ${Math.abs(percentageRemaining).toFixed(1)}%`}
+                            </span>
+                          </div>
+                          <div className="max-h-44 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-3">
+                            {item.participants.length === 0 ? (
+                              <p className="text-xs text-muted-foreground text-center py-2">
+                                Select members above to allocate percentages.
+                              </p>
+                            ) : (
+                              item.participants.map((pid) => {
+                                const m = members.find((x) => x.id === pid);
+                                const pctVal = Number(item.customPercentages[pid] || 0);
+                                const calculatedAmt =
+                                  totalAmount > 0 ? (totalAmount * pctVal) / 100 : 0;
 
-                              return (
-                                <div key={pid} className="flex items-center justify-between gap-3">
-                                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <Avatar className="w-5 h-5 rounded-full shrink-0 shadow-2xs">
-                                      <AvatarImage src={m?.avatar_url || undefined} alt={m?.name || "Member"} />
-                                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px]">
-                                        {getInitials(m?.name || "Member", "U")}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-sm font-medium truncate">{m?.name || "Member"}</p>
-                                      <p className="text-[11px] text-muted-foreground">
-                                        ₹{calculatedAmt.toFixed(2)}
-                                      </p>
+                                return (
+                                  <div
+                                    key={pid}
+                                    className="flex items-center justify-between gap-3"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                      <Avatar className="w-5 h-5 rounded-full shrink-0 shadow-2xs">
+                                        <AvatarImage
+                                          src={m?.avatar_url || undefined}
+                                          alt={m?.name || "Member"}
+                                        />
+                                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-[9px]">
+                                          {getInitials(m?.name || "Member", "U")}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-medium truncate">
+                                          {m?.name || "Member"}
+                                        </p>
+                                        <p className="text-[11px] text-muted-foreground">
+                                          ₹{calculatedAmt.toFixed(2)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <div className="relative w-24 shrink-0">
+                                      <Input
+                                        type="number"
+                                        inputMode="decimal"
+                                        step="0.1"
+                                        min="0"
+                                        max="100"
+                                        placeholder="0"
+                                        value={item.customPercentages[pid] ?? ""}
+                                        onChange={(e) =>
+                                          updateItem(index, (prev) => ({
+                                            ...prev,
+                                            customPercentages: {
+                                              ...prev.customPercentages,
+                                              [pid]: e.target.value,
+                                            },
+                                          }))
+                                        }
+                                        className="pr-6 h-8 text-xs font-semibold bg-card"
+                                      />
+                                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-medium">
+                                        %
+                                      </span>
                                     </div>
                                   </div>
-                                  <div className="relative w-24 shrink-0">
-                                    <Input
-                                      type="number"
-                                      inputMode="decimal"
-                                      step="0.1"
-                                      min="0"
-                                      max="100"
-                                      placeholder="0"
-                                      value={item.customPercentages[pid] ?? ""}
-                                      onChange={(e) =>
-                                        updateItem(index, (prev) => ({
-                                          ...prev,
-                                          customPercentages: {
-                                            ...prev.customPercentages,
-                                            [pid]: e.target.value,
-                                          },
-                                        }))
-                                      }
-                                      className="pr-6 h-8 text-xs font-semibold bg-card"
-                                    />
-                                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-medium">
-                                      %
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })
-                          )}
+                                );
+                              })
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1240,12 +1333,7 @@ export function AddExpenseFab({
         <span>Add Expense</span>
       </button>
 
-      <AddExpenseDialog
-        userId={userId}
-        groups={groups}
-        open={open}
-        onOpenChange={setOpen}
-      />
+      <AddExpenseDialog userId={userId} groups={groups} open={open} onOpenChange={setOpen} />
     </>
   );
 }

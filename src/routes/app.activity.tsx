@@ -24,7 +24,7 @@ import {
   Clock,
   IndianRupee,
   Handshake,
-  Infinity,
+  Infinity as InfinityIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -55,12 +55,7 @@ import { ActivityDetailsSheet } from "@/components/ActivityDetailsSheet";
 import { ExpenseDetailsModal } from "@/components/ExpenseDetailsModal";
 import { PaymentDetailsModal } from "@/components/PaymentDetailsModal";
 import { ActivityExpenseDetailsModal } from "@/components/ActivityExpenseDetailsModal";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 function formatActivityTime(isoString: string): string {
   const date = new Date(isoString);
@@ -88,8 +83,18 @@ function formatActivityTime(isoString: string): string {
   if (isYesterday) return `Yesterday • ${timeStr}`;
 
   const monthNames = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
   ];
   return `${date.getDate()} ${monthNames[date.getMonth()]} ${date.getFullYear()} • ${timeStr}`;
 }
@@ -102,21 +107,16 @@ type UnifiedActivityItem =
   | { type: "notification"; id: string; timestamp: string; notification: AppNotification }
   | { type: "expense"; id: string; timestamp: string; expense: Expense };
 
-type DatePresetType =
-  | "all"
-  | "today"
-  | "yesterday"
-  | "last7"
-  | "last30"
-  | "thisMonth"
-  | "custom";
+type DatePresetType = "all" | "today" | "yesterday" | "last7" | "last30" | "thisMonth" | "custom";
 
 function ActivityPage() {
   const { session } = useAuth();
   const userId = session?.user?.id ?? "";
   const queryClient = useQueryClient();
 
-  const [typeFilter, setTypeFilter] = useState<"all" | "expenses" | "settlements" | "friend_requests">("all");
+  const [typeFilter, setTypeFilter] = useState<
+    "all" | "expenses" | "settlements" | "friend_requests"
+  >("all");
   const [datePreset, setDatePreset] = useState<DatePresetType>("all");
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const [friendRequestsModalOpen, setFriendRequestsModalOpen] = useState(false);
@@ -257,8 +257,8 @@ function ActivityPage() {
     onError: (error: Error) => toast.error(getCleanErrorMessage(error)),
   });
 
-  const notifications = notifQuery.data ?? [];
-  const expenses = expensesQuery.data ?? [];
+  const notifications = useMemo(() => notifQuery.data ?? [], [notifQuery.data]);
+  const expenses = useMemo(() => expensesQuery.data ?? [], [expensesQuery.data]);
 
   const pendingFriendRequests = useMemo(() => {
     const list: AppNotification[] = [];
@@ -301,7 +301,9 @@ function ActivityPage() {
   }, [notifications, friendRequestsQuery.data, userId]);
 
   const pendingCount = useMemo(
-    () => notifications.filter((n) => n.status === "pending").length + (friendRequestsQuery.data ?? []).length,
+    () =>
+      notifications.filter((n) => n.status === "pending").length +
+      (friendRequestsQuery.data ?? []).length,
     [notifications, friendRequestsQuery.data],
   );
 
@@ -467,9 +469,7 @@ function ActivityPage() {
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
             Activity
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Your shared expenses & settlements
-          </p>
+          <p className="text-sm text-muted-foreground mt-1">Your shared expenses & settlements</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -522,23 +522,41 @@ function ActivityPage() {
 
       {/* Type filters */}
       <div className="activity-filter-shell">
-        <div className="activity-filter-bar relative isolate" role="group" aria-label="Filter activity by type">
+        <div
+          className="activity-filter-bar relative isolate"
+          role="group"
+          aria-label="Filter activity by type"
+        >
           <ElasticPill activeKey={typeFilter} className="bg-primary" radius={9999} />
-          {([
-            ["all", "All"],
-            ["expenses", "Expenses"],
-            ["settlements", "Settlements"],
-            ["friend_requests", "Friend Requests"],
-          ] as const).map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={typeFilter === value}
+          {(
+            [
+              ["all", "All"],
+              ["expenses", "Expenses"],
+              ["settlements", "Settlements"],
+              ["friend_requests", "Friend Requests"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={typeFilter === value}
               data-pill-active={typeFilter === value ? "true" : undefined}
               onClick={() => setTypeFilter(value)}
-              className={cn("activity-filter-pill relative",
-                typeFilter === value ? "text-primary-foreground" : "text-muted-foreground")}>
+              className={cn(
+                "activity-filter-pill relative",
+                typeFilter === value ? "text-primary-foreground" : "text-muted-foreground",
+              )}
+            >
               {label}
               {value === "friend_requests" && pendingFriendRequests.length > 0 && (
-                <span className={cn("activity-filter-count",
-                  typeFilter === value ? "bg-primary-foreground/15" : "bg-destructive text-destructive-foreground")}>
+                <span
+                  className={cn(
+                    "activity-filter-count",
+                    typeFilter === value
+                      ? "bg-primary-foreground/15"
+                      : "bg-destructive text-destructive-foreground",
+                  )}
+                >
                   {pendingFriendRequests.length}
                 </span>
               )}
@@ -573,7 +591,11 @@ function ActivityPage() {
       {isLoading && unifiedActivity.length === 0 ? (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3.5 p-4 rounded-2xl bg-card border border-border" style={{ "--stagger": i } as React.CSSProperties}>
+            <div
+              key={i}
+              className="flex items-center gap-3.5 p-4 rounded-2xl bg-card border border-border"
+              style={{ "--stagger": i } as React.CSSProperties}
+            >
               <div className="w-11 h-11 rounded-2xl skeleton-shimmer shrink-0" />
               <div className="flex-1 space-y-2">
                 <div className="h-3.5 w-3/5 rounded-lg skeleton-shimmer" />
@@ -610,45 +632,51 @@ function ActivityPage() {
       ) : (
         <div className="space-y-4">
           {groupedActivity.today.length > 0 && (
-            <MotionReveal><ActivitySection
-              sectionType="today"
-              items={groupedActivity.today}
-              userId={userId}
-              profileMap={profileMap}
-              groupMap={groupMap}
-              respond={respond}
-              respondFriend={respondFriend}
-              dismiss={dismiss}
-              markRead={markRead}
-            /></MotionReveal>
+            <MotionReveal>
+              <ActivitySection
+                sectionType="today"
+                items={groupedActivity.today}
+                userId={userId}
+                profileMap={profileMap}
+                groupMap={groupMap}
+                respond={respond}
+                respondFriend={respondFriend}
+                dismiss={dismiss}
+                markRead={markRead}
+              />
+            </MotionReveal>
           )}
 
           {groupedActivity.yesterday.length > 0 && (
-            <MotionReveal><ActivitySection
-              sectionType="yesterday"
-              items={groupedActivity.yesterday}
-              userId={userId}
-              profileMap={profileMap}
-              groupMap={groupMap}
-              respond={respond}
-              respondFriend={respondFriend}
-              dismiss={dismiss}
-              markRead={markRead}
-            /></MotionReveal>
+            <MotionReveal>
+              <ActivitySection
+                sectionType="yesterday"
+                items={groupedActivity.yesterday}
+                userId={userId}
+                profileMap={profileMap}
+                groupMap={groupMap}
+                respond={respond}
+                respondFriend={respondFriend}
+                dismiss={dismiss}
+                markRead={markRead}
+              />
+            </MotionReveal>
           )}
 
           {groupedActivity.earlier.length > 0 && (
-            <MotionReveal><ActivitySection
-              sectionType="earlier"
-              items={groupedActivity.earlier}
-              userId={userId}
-              profileMap={profileMap}
-              groupMap={groupMap}
-              respond={respond}
-              respondFriend={respondFriend}
-              dismiss={dismiss}
-              markRead={markRead}
-            /></MotionReveal>
+            <MotionReveal>
+              <ActivitySection
+                sectionType="earlier"
+                items={groupedActivity.earlier}
+                userId={userId}
+                profileMap={profileMap}
+                groupMap={groupMap}
+                respond={respond}
+                respondFriend={respondFriend}
+                dismiss={dismiss}
+                markRead={markRead}
+              />
+            </MotionReveal>
           )}
         </div>
       )}
@@ -712,7 +740,7 @@ function FriendRequestsModal({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
- <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
+      <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
         <div className="pt-3 pb-1">
           <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
         </div>
@@ -729,17 +757,26 @@ function FriendRequestsModal({
             <div className="py-10 text-center px-4">
               <UserPlus className="w-10 h-10 text-muted-foreground mx-auto mb-2.5" />
               <p className="text-sm font-semibold text-foreground">No pending friend requests</p>
-              <p className="text-xs text-muted-foreground mt-1">When someone sends you a friend request, it will appear here.</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                When someone sends you a friend request, it will appear here.
+              </p>
             </div>
           ) : (
             requests.map((req) => {
               const sender = req.sender_id ? profileMap.get(req.sender_id) : undefined;
-              const name = sender?.full_name?.trim() || sender?.username?.replace(/^@/, "").trim() || req.sender_username || "Someone";
+              const name =
+                sender?.full_name?.trim() ||
+                sender?.username?.replace(/^@/, "").trim() ||
+                req.sender_username ||
+                "Someone";
               const uname = sender?.username ? `@${sender.username.replace(/^@/, "")}` : "";
               const initials = getInitials(name, "U");
 
               return (
-                <div key={req.id} className="flex items-center justify-between p-3 rounded-2xl bg-secondary border border-border">
+                <div
+                  key={req.id}
+                  className="flex items-center justify-between p-3 rounded-2xl bg-secondary border border-border"
+                >
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar className="h-10 w-10 shrink-0 shadow-2xs">
                       <AvatarImage src={sender?.avatar_url || undefined} alt={name} />
@@ -749,7 +786,9 @@ function FriendRequestsModal({
                     </Avatar>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-foreground truncate">{name}</p>
-                      {uname && <p className="text-[10px] text-muted-foreground truncate">{uname}</p>}
+                      {uname && (
+                        <p className="text-[10px] text-muted-foreground truncate">{uname}</p>
+                      )}
                     </div>
                   </div>
 
@@ -798,16 +837,22 @@ function ActivitySection({
   userId: string;
   profileMap: Map<string, Profile>;
   groupMap: Map<string, string>;
-  respond: any;
-  respondFriend: any;
-  dismiss: any;
-  markRead: any;
+  respond: {
+    isPending: boolean;
+    mutate: (values: { notificationId: string; groupId: string; accept: boolean }) => void;
+  };
+  respondFriend: {
+    isPending: boolean;
+    mutate: (values: { notificationId?: string; senderId: string; accept: boolean }) => void;
+  };
+  dismiss: { isPending: boolean; mutate: (notificationId: string) => void };
+  markRead: { isPending: boolean; mutate: (notificationId: string) => void };
 }) {
   return (
     <div className="space-y-2">
       {sectionType === "today" ? (
         <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-primary uppercase tracking-widest px-1">
- <span className="w-1.5 h-1.5 rounded-full bg-primary " />
+          <span className="w-1.5 h-1.5 rounded-full bg-primary " />
           TODAY
         </h3>
       ) : sectionType === "yesterday" ? (
@@ -822,11 +867,11 @@ function ActivitySection({
         </h3>
       )}
 
- <div className="apple-inset-group">
+      <div className="apple-inset-group">
         {items.map((item) => {
           if (item.type === "notification") {
             return (
- <div key={item.id} className="inset-row ui-content-enter">
+              <div key={item.id} className="inset-row ui-content-enter">
                 <NotificationCard
                   notification={item.notification}
                   senderProfile={
@@ -877,13 +922,18 @@ function ActivitySection({
                   }}
                   onDismiss={() => dismiss.mutate(item.notification.id)}
                   onMarkRead={() => markRead.mutate(item.notification.id)}
-                  busy={respond.isPending || respondFriend.isPending || dismiss.isPending || markRead.isPending}
+                  busy={
+                    respond.isPending ||
+                    respondFriend.isPending ||
+                    dismiss.isPending ||
+                    markRead.isPending
+                  }
                 />
               </div>
             );
           } else {
             return (
- <div key={item.id} className="inset-row ui-content-enter">
+              <div key={item.id} className="inset-row ui-content-enter">
                 <ActivityExpenseCard
                   expense={item.expense}
                   currentUserId={userId}
@@ -925,7 +975,9 @@ function ActivityFilterModal({
   onCustomFromChange: (v: string) => void;
   onCustomToChange: (v: string) => void;
 }) {
-  const [draftType, setDraftType] = useState<"all" | "expenses" | "settlements" | "friend_requests">(typeFilter);
+  const [draftType, setDraftType] = useState<
+    "all" | "expenses" | "settlements" | "friend_requests"
+  >(typeFilter);
   const [draftPreset, setDraftPreset] = useState<DatePresetType>(selectedPreset);
 
   // Sync state when opened
@@ -947,8 +999,18 @@ function ActivityFilterModal({
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
   const monthNames = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
   ];
   const todayLabel = `${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()}`;
   const yesterdayLabel = `${yesterday.getDate()} ${monthNames[yesterday.getMonth()]} ${yesterday.getFullYear()}`;
@@ -974,7 +1036,7 @@ function ActivityFilterModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
- <DialogContent className="p-0 gap-0 max-w-sm rounded-[28px] overflow-hidden border-border bg-card">
+      <DialogContent className="p-0 gap-0 max-w-sm rounded-[28px] overflow-hidden border-border bg-card">
         {/* Top Handle Bar */}
         <div className="pt-3 pb-1">
           <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
@@ -998,9 +1060,7 @@ function ActivityFilterModal({
         <div className="px-6 py-3 space-y-5 flex-1 min-h-0 overflow-y-auto">
           {/* Section 1: Activity Type Filter (3 clean cards) */}
           <div>
-            <h3 className="text-xs font-bold text-foreground mb-2.5">
-              Activity Type
-            </h3>
+            <h3 className="text-xs font-bold text-foreground mb-2.5">Activity Type</h3>
             <div className="grid grid-cols-2 gap-2.5">
               {/* Card 1: All */}
               <button
@@ -1094,9 +1154,7 @@ function ActivityFilterModal({
 
           {/* Section 2: Date Range Filter */}
           <div>
-            <h3 className="text-xs font-bold text-foreground mb-2.5">
-              Date Range
-            </h3>
+            <h3 className="text-xs font-bold text-foreground mb-2.5">Date Range</h3>
             <div className="space-y-2">
               {presets.map((p) => {
                 const isSelected = draftPreset === p.id;
@@ -1122,15 +1180,13 @@ function ActivityFilterModal({
                         )}
                       >
                         {p.isInfinity ? (
-                          <Infinity className="w-4 h-4 stroke-[2.5]" />
+                          <InfinityIcon className="w-4 h-4 stroke-[2.5]" />
                         ) : (
                           <Calendar className="w-4 h-4" />
                         )}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-foreground leading-tight">
-                          {p.label}
-                        </p>
+                        <p className="text-xs font-bold text-foreground leading-tight">{p.label}</p>
                         <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
                           {p.sub}
                         </p>
@@ -1177,7 +1233,7 @@ function ActivityFilterModal({
           <button
             type="button"
             onClick={handleApply}
- className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+            className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
           >
             <Filter className="w-4 h-4" />
             <span>Apply Filters</span>
@@ -1189,13 +1245,22 @@ function ActivityFilterModal({
 }
 
 function ActivityMotionCard({
-  children, onClick, className,
+  children,
+  onClick,
+  className,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   className?: string;
 }) {
- return <div onClick={onClick} className={cn("cursor-pointer transition-colors hover:bg-[var(--surface-hover)]", className)}>{children}</div>;
+  return (
+    <div
+      onClick={onClick}
+      className={cn("cursor-pointer transition-colors hover:bg-[var(--surface-hover)]", className)}
+    >
+      {children}
+    </div>
+  );
 }
 
 const ActivityExpenseCard = memo(function ActivityExpenseCard({
@@ -1286,12 +1351,8 @@ const ActivityExpenseCard = memo(function ActivityExpenseCard({
           )}
 
           <div className="min-w-0">
-            <p className="font-display font-bold text-sm text-foreground truncate">
-              {title}
-            </p>
-            <p className="text-xs text-muted-foreground font-medium truncate mt-0.5">
-              {subtitle}
-            </p>
+            <p className="font-display font-bold text-sm text-foreground truncate">{title}</p>
+            <p className="text-xs text-muted-foreground font-medium truncate mt-0.5">{subtitle}</p>
           </div>
         </div>
 
@@ -1456,7 +1517,11 @@ const NotificationCard = memo(function NotificationCard({
                 : "bg-emerald-500/10 text-primary dark:text-primary",
             )}
           >
-            {isInvite || isFriendRequest ? <UserPlus className="h-5 w-5" /> : <HandCoins className="h-5 w-5" />}
+            {isInvite || isFriendRequest ? (
+              <UserPlus className="h-5 w-5" />
+            ) : (
+              <HandCoins className="h-5 w-5" />
+            )}
           </div>
         )}
 

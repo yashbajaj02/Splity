@@ -14,12 +14,15 @@ import type {
   GroupMessage,
   UserSearchResult,
 } from "./app-types";
-import {
-  getCachedData,
-  setCachedData,
-  enqueueSyncAction,
-  type SyncQueueItem,
-} from "./offline-db";
+import { getCachedData, setCachedData, enqueueSyncAction, type SyncQueueItem } from "./offline-db";
+
+type ApiRecord = Record<string, unknown>;
+
+declare global {
+  interface Window {
+    __settlementLocks?: Set<string>;
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CLOUDINARY UPLOAD HELPER
@@ -33,13 +36,22 @@ export async function uploadToCloudinary(file: File, folder: string): Promise<st
       reader.readAsDataURL(file);
     });
   }
-  const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/atc7jukt/image/upload";
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+
+  if (!cloudName || !uploadPreset) {
+    throw new Error(
+      "Cloudinary upload is not configured. Set VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET.",
+    );
+  }
+
+  const cloudinaryUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("upload_preset", "splity_upload");
+  formData.append("upload_preset", uploadPreset);
   formData.append("folder", folder);
 
-  const res = await fetch(CLOUDINARY_URL, { method: "POST", body: formData });
+  const res = await fetch(cloudinaryUrl, { method: "POST", body: formData });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error?.message || "Failed to upload image.");
@@ -150,10 +162,10 @@ export async function getMyGroups(userId: string): Promise<Group[]> {
       .eq("group_members.status", "accepted")
       .order("created_at", { ascending: false });
     if (error) throw error;
-    const groups = (data ?? []).map((g: any) => {
+    const groups = (data ?? []).map((g: ApiRecord) => {
       const { group_members, ...rest } = g;
       return rest;
-    }) as Group[];
+    }) as unknown as Group[];
     setCachedData(cacheKey, groups).catch(() => {});
     return groups;
   } catch (err) {
@@ -190,7 +202,11 @@ export async function createGroup(
 export async function getGroup(groupId: string): Promise<Group | null> {
   const cacheKey = `group:${groupId}`;
   try {
-    const { data, error } = await supabase.from("groups").select("*").eq("id", groupId).maybeSingle();
+    const { data, error } = await supabase
+      .from("groups")
+      .select("*")
+      .eq("id", groupId)
+      .maybeSingle();
     if (error) throw error;
     if (data) setCachedData(cacheKey, data).catch(() => {});
     return data as Group | null;
@@ -241,7 +257,10 @@ export async function deleteGroup(groupId: string) {
 export async function getGroupMembers(groupId: string): Promise<GroupMember[]> {
   const cacheKey = `group-members:${groupId}`;
   try {
-    const { data, error } = await supabase.from("group_members").select("*").eq("group_id", groupId);
+    const { data, error } = await supabase
+      .from("group_members")
+      .select("*")
+      .eq("group_id", groupId);
     if (error) throw error;
     const members = (data ?? []) as GroupMember[];
     setCachedData(cacheKey, members).catch(() => {});
@@ -428,7 +447,10 @@ export async function getSplitsForGroup(groupId: string): Promise<ExpenseSplit[]
       const myOwnedExpenses = Array.from(
         new Set(
           splitsData
-            .filter((s) => (s.expenses as any).created_by === currentUserId)
+            .filter(
+              (s) =>
+                (s.expenses as { created_by?: string | null } | null)?.created_by === currentUserId,
+            )
             .map((s) => s.expense_id),
         ),
       );
@@ -474,15 +496,18 @@ export async function getSplitsForGroup(groupId: string): Promise<ExpenseSplit[]
       }
     }
 
-    const splits = (splitsData ?? []).map((d: any) => {
+    const splits = (splitsData ?? []).map((d: ApiRecord) => {
       const { expenses, ...split } = d;
-      const legacyNotes = expenses?.description
-        ? parseExpenseDescription(expenses.description).splitNotes
+      const nestedExpense = expenses as { description?: string | null } | null;
+      const legacyNotes = nestedExpense?.description
+        ? parseExpenseDescription(nestedExpense.description).splitNotes
         : {};
+      const splitId = String(split.id ?? "");
+      const splitUserId = String(split.user_id ?? "");
 
       return {
         ...split,
-        note: notesMap[split.id] || legacyNotes[split.user_id] || null,
+        note: notesMap[splitId] || legacyNotes[splitUserId] || null,
       };
     }) as ExpenseSplit[];
 
@@ -705,10 +730,10 @@ const getSettlementLocks = () => {
   if (typeof window === "undefined") {
     return { has: () => false, add: () => {}, delete: () => {} } as unknown as Set<string>;
   }
-  if (!(window as any).__settlementLocks) {
-    (window as any).__settlementLocks = new Set<string>();
+  if (!window.__settlementLocks) {
+    window.__settlementLocks = new Set<string>();
   }
-  return (window as any).__settlementLocks as Set<string>;
+  return window.__settlementLocks;
 };
 
 export async function getGroupDebtTransfers(groupId: string): Promise<DebtTransfer[]> {
@@ -726,7 +751,7 @@ export async function getGroupDebtTransfers(groupId: string): Promise<DebtTransf
       }
       throw error;
     }
-    const transfers = (data ?? []).map((t: any) => ({
+    const transfers = (data ?? []).map((t: ApiRecord) => ({
       ...t,
       amount: Number(t.amount),
     })) as DebtTransfer[];
@@ -1158,11 +1183,7 @@ export async function sendGroupMessage(params: {
     expires_at: expiresAt,
   };
 
-  const { data, error } = await supabase
-    .from("group_messages")
-    .insert(row)
-    .select()
-    .single();
+  const { data, error } = await supabase.from("group_messages").insert(row).select().single();
 
   if (error) {
     throw error;
@@ -1208,8 +1229,9 @@ export async function searchUsersByName(query: string): Promise<UserSearchResult
     });
     if (error) throw error;
     return (data ?? []) as UserSearchResult[];
-  } catch (err: any) {
-    console.warn("search_profiles_by_name RPC error, falling back to direct query:", err?.message || err);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn("search_profiles_by_name RPC error, falling back to direct query:", message);
     try {
       const { data: fallbackData } = await supabase
         .from("profiles")
@@ -1236,15 +1258,14 @@ export async function searchUsersByName(query: string): Promise<UserSearchResult
 }
 
 /** Send a friend request from currentUserId to targetUserId. */
-export async function sendFriendRequest(
-  senderId: string,
-  recipientId: string,
-): Promise<void> {
+export async function sendFriendRequest(senderId: string, recipientId: string): Promise<void> {
   // Upsert so re-requesting after a decline works.
-  const { error: frErr } = await supabase.from("friend_requests").upsert(
-    { sender_id: senderId, recipient_id: recipientId, status: "pending" },
-    { onConflict: "sender_id,recipient_id" },
-  );
+  const { error: frErr } = await supabase
+    .from("friend_requests")
+    .upsert(
+      { sender_id: senderId, recipient_id: recipientId, status: "pending" },
+      { onConflict: "sender_id,recipient_id" },
+    );
   if (frErr) throw frErr;
 
   // Create a notification for the recipient.
@@ -1332,7 +1353,6 @@ export async function respondToFriendRequest(opts: {
       .eq("recipient_id", opts.recipientId);
   }
 
-
   // Update the notification status.
   if (opts.notificationId && !opts.notificationId.startsWith("fr-")) {
     const { error: nErr } = await supabase
@@ -1362,18 +1382,18 @@ export async function getFriends(userId: string): Promise<Friend[]> {
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw error;
-    
-    // Manually fetch profiles to avoid PostgREST foreign key relationship errors
-    const friendIds = (data ?? []).map((row: any) => row.friend_id);
-    const profiles = friendIds.length > 0 ? await getProfilesByIds(friendIds) : [];
-    const profileMap = new Map(profiles.map(p => [p.id, p]));
 
-    const friends = (data ?? []).map((row: any) => ({
-      id: row.id,
-      user_id: row.user_id,
-      friend_id: row.friend_id,
-      created_at: row.created_at,
-      profile: profileMap.get(row.friend_id),
+    // Manually fetch profiles to avoid PostgREST foreign key relationship errors
+    const friendIds = (data ?? []).map((row: ApiRecord) => String(row.friend_id ?? ""));
+    const profiles = friendIds.length > 0 ? await getProfilesByIds(friendIds) : [];
+    const profileMap = new Map(profiles.map((p) => [p.id, p]));
+
+    const friends = (data ?? []).map((row: ApiRecord) => ({
+      id: String(row.id ?? ""),
+      user_id: String(row.user_id ?? ""),
+      friend_id: String(row.friend_id ?? ""),
+      created_at: String(row.created_at ?? ""),
+      profile: profileMap.get(String(row.friend_id ?? "")),
     })) as Friend[];
     setCachedData(cacheKey, friends).catch(() => {});
     return friends;
@@ -1388,18 +1408,21 @@ export async function getFriends(userId: string): Promise<Friend[]> {
 export async function executeSyncAction(item: SyncQueueItem): Promise<boolean> {
   try {
     if (item.action === "add_expense") {
-      await addExpense(item.payload);
+      await addExpense(item.payload as Parameters<typeof addExpense>[0]);
       return true;
     }
     if (item.action === "send_message") {
-      await sendGroupMessage(item.payload);
+      await sendGroupMessage(item.payload as Parameters<typeof sendGroupMessage>[0]);
       return true;
     }
     if (item.action === "mark_paid") {
-      if (item.payload.type === "cash") {
-        await settleByCash(item.payload);
+      const payload = item.payload as Parameters<typeof settleByCash>[0] & {
+        type: "cash" | "upi";
+      };
+      if (payload.type === "cash") {
+        await settleByCash(payload);
       } else {
-        await settleByUpi(item.payload);
+        await settleByUpi(payload);
       }
       return true;
     }
@@ -1455,20 +1478,19 @@ export async function removeFriend(userId: string, friendId: string): Promise<vo
   await supabase
     .from("friend_requests")
     .delete()
-    .or(`and(sender_id.eq.${userId},recipient_id.eq.${friendId}),and(sender_id.eq.${friendId},recipient_id.eq.${userId})`);
+    .or(
+      `and(sender_id.eq.${userId},recipient_id.eq.${friendId}),and(sender_id.eq.${friendId},recipient_id.eq.${userId})`,
+    );
 }
 
 /** Get a user's friends that are NOT yet in a specific group — for the invite dialog. */
-export async function getFriendsNotInGroup(
-  userId: string,
-  groupId: string,
-): Promise<Friend[]> {
+export async function getFriendsNotInGroup(userId: string, groupId: string): Promise<Friend[]> {
   const allFriends = await getFriends(userId);
   const { data: members } = await supabase
     .from("group_members")
     .select("user_id")
     .eq("group_id", groupId)
     .eq("status", "accepted");
-  const memberSet = new Set((members ?? []).map((m: any) => m.user_id));
+  const memberSet = new Set((members ?? []).map((m: ApiRecord) => String(m.user_id ?? "")));
   return allFriends.filter((f) => !memberSet.has(f.friend_id));
 }

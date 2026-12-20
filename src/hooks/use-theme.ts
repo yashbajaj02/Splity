@@ -8,7 +8,9 @@ function readPreference(): ThemePreference {
   try {
     const value = localStorage.getItem(key);
     return value === "light" || value === "dark" ? value : "system";
-  } catch { return "system"; }
+  } catch {
+    return "system";
+  }
 }
 
 function subscribe(listener: () => void) {
@@ -22,7 +24,9 @@ function subscribe(listener: () => void) {
 
 function applyTheme() {
   const preference = readPreference();
-  const dark = preference === "dark" || (preference === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const dark =
+    preference === "dark" ||
+    (preference === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   document.documentElement.classList.toggle("dark", dark);
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -30,7 +34,11 @@ function applyTheme() {
 }
 
 export function setThemePreference(value: ThemePreference) {
-  try { localStorage.setItem(key, value); } catch { return; }
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    return;
+  }
   applyTheme();
   window.dispatchEvent(new Event(event));
 }

@@ -60,7 +60,17 @@ import {
 } from "@/lib/api";
 import { parseExpenseDescription, isSettlementExpense } from "@/lib/api";
 import { CategoryIcon } from "@/components/CategoryIcon";
-import type { DebtTransfer, Expense, ExpenseSplit, PairwiseDebt, Profile, Group, GroupMember, Friend, UserSearchResult } from "@/lib/app-types";
+import type {
+  DebtTransfer,
+  Expense,
+  ExpenseSplit,
+  PairwiseDebt,
+  Profile,
+  Group,
+  GroupMember,
+  Friend,
+  UserSearchResult,
+} from "@/lib/app-types";
 import { computePairwiseDebts, formatCurrency } from "@/lib/debt";
 import { getInitials } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
@@ -140,7 +150,9 @@ function GroupDetail() {
   const [isUpdatingName, setIsUpdatingName] = useState(false);
   const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
-  const [chatExpenseDraft, setChatExpenseDraft] = useState<{ description?: string; amount?: string } | undefined>(undefined);
+  const [chatExpenseDraft, setChatExpenseDraft] = useState<
+    { description?: string; amount?: string } | undefined
+  >(undefined);
   const [quickTransferCandidate, setQuickTransferCandidate] = useState<ChainCandidate | null>(null);
 
   // Derive fromDate / toDate from the current preset
@@ -216,7 +228,9 @@ function GroupDetail() {
         queryClient.invalidateQueries({ queryKey: ["my-groups", userId] }),
       ]);
       toast.success(url ? "Group photo updated" : "Group photo removed");
-    } finally { setIsUploadingAvatar(false); }
+    } finally {
+      setIsUploadingAvatar(false);
+    }
   };
 
   const handleUpdateGroupName = async () => {
@@ -230,8 +244,8 @@ function GroupDetail() {
       await queryClient.invalidateQueries({ queryKey: ["my-groups", userId] });
       toast.success("Group name updated! 🎉");
       setEditNameOpen(false);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update group name");
+    } catch (err: unknown) {
+      toast.error(getCleanErrorMessage(err) || "Failed to update group name");
     } finally {
       setIsUpdatingName(false);
     }
@@ -494,19 +508,16 @@ function GroupDetail() {
   const owedToMeInGroup = visibleDebts.filter((debt) => debt.to === userId && debt.amount > 0.009);
   const isCreator = group ? group.created_by === userId : false;
   const isAdmin =
-    isCreator || acceptedMembers.some((member) => member.user_id === userId && member.role === "admin");
+    isCreator ||
+    acceptedMembers.some((member) => member.user_id === userId && member.role === "admin");
   const isMember = acceptedMembers.some((member) => member.user_id === userId);
 
   const groupTotalOwe = useMemo(() => {
-    return visibleDebts
-      .filter((d) => d.from === userId)
-      .reduce((sum, d) => sum + d.amount, 0);
+    return visibleDebts.filter((d) => d.from === userId).reduce((sum, d) => sum + d.amount, 0);
   }, [visibleDebts, userId]);
 
   const groupTotalOwed = useMemo(() => {
-    return visibleDebts
-      .filter((d) => d.to === userId)
-      .reduce((sum, d) => sum + d.amount, 0);
+    return visibleDebts.filter((d) => d.to === userId).reduce((sum, d) => sum + d.amount, 0);
   }, [visibleDebts, userId]);
 
   // Show spinner only on genuine first-ever cold load (no IDB cache available).
@@ -537,94 +548,104 @@ function GroupDetail() {
   return (
     <div className="space-y-6 pb-8">
       <header className="glass-panel ui-content-enter flex flex-wrap items-center gap-3 p-4 sm:p-5">
-        <div className="flex items-center gap-2 min-w-0 flex-1 basis-48 order-1">
-        <Link
-          to="/app"
-          className="shrink-0 h-10 rounded-xl flex items-center justify-center gap-1 px-2 text-muted-foreground hover:bg-secondary transition-colors"
-          aria-label="Back to groups"
-        >
-          <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-          <span className="hidden sm:inline text-sm font-semibold">Groups</span>
-        </Link>
+        <div className="order-1 flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-48">
+          <Link
+            to="/app"
+            className="shrink-0 h-10 rounded-xl flex items-center justify-center gap-1 px-2 text-muted-foreground hover:bg-secondary transition-colors"
+            aria-label="Back to groups"
+          >
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+            <span className="hidden sm:inline text-sm font-semibold">Groups</span>
+          </Link>
 
-        <div className="relative shrink-0">
-          <Avatar className="h-12 w-12 rounded-2xl bg-primary text-primary-foreground">
-            <AvatarImage src={group.avatar_url || defaultGroupAvatar(group.id)} alt={group.name} />
-            <AvatarFallback className="rounded-2xl bg-primary font-display font-bold text-primary-foreground">
-              {group.name.slice(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          {isCreator && <button type="button" disabled={isUploadingAvatar} onClick={() => setAvatarMenuOpen(true)}
-            aria-label="Choose group photo" className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background">
-            <Camera size={13} />
-          </button>}
-        </div>
+          <div className="relative shrink-0">
+            <Avatar className="h-12 w-12 rounded-2xl bg-primary text-primary-foreground">
+              <AvatarImage
+                src={group.avatar_url || defaultGroupAvatar(group.id)}
+                alt={group.name}
+              />
+              <AvatarFallback className="rounded-2xl bg-primary font-display font-bold text-primary-foreground">
+                {group.name.slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            {isCreator && (
+              <button
+                type="button"
+                disabled={isUploadingAvatar}
+                onClick={() => setAvatarMenuOpen(true)}
+                aria-label="Choose group photo"
+                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
+              >
+                <Camera size={13} />
+              </button>
+            )}
+          </div>
 
           <div className="flex flex-col min-w-0">
-        {/* Group Name with Pencil Edit Button */}
-        <div className="flex items-center gap-1.5 min-w-0">
-          <h1 className="font-display font-bold text-xl text-foreground tracking-tight truncate">
-            {group.name}
-          </h1>
-          <button
-            type="button"
-            onClick={() => {
-              setNewGroupName(group.name);
-              setEditNameOpen(true);
-            }}
-            className="p-1 rounded-full hover:bg-secondary text-muted-foreground hover:text-primary transition-colors shrink-0 active:scale-95"
-            title="Edit group name"
-            aria-label="Edit group name"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-        </div>
+            {/* Group Name with Pencil Edit Button */}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className="font-display font-bold text-xl text-foreground tracking-tight truncate">
+                {group.name}
+              </h1>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewGroupName(group.name);
+                  setEditNameOpen(true);
+                }}
+                className="p-1 rounded-full hover:bg-secondary text-muted-foreground hover:text-primary transition-colors shrink-0 active:scale-95"
+                title="Edit group name"
+                aria-label="Edit group name"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
-        {/* Member Count Button — Opens Member List */}
-        <button
-          type="button"
-          onClick={() => setMembersListOpen(true)}
-          className="self-start inline-flex h-8 items-center gap-1.5 px-3 mt-1 rounded-full bg-secondary hover:bg-[var(--surface-hover)] text-muted-foreground text-xs font-semibold transition-all active:scale-95 group/btn shadow-2xs border border-border"
-        >
-          <Users className="w-3.5 h-3.5 text-muted-foreground group-hover/btn:text-primary transition-colors" />
-          <span>{acceptedMembers.length + pendingMembers.length} members</span>
-          <ChevronRight className="w-3 h-3 text-muted-foreground group-hover/btn:text-muted-foreground transition-colors" />
-        </button>
+            {/* Member Count Button — Opens Member List */}
+            <button
+              type="button"
+              onClick={() => setMembersListOpen(true)}
+              className="self-start inline-flex h-8 items-center gap-1.5 px-3 mt-1 rounded-full bg-secondary hover:bg-[var(--surface-hover)] text-muted-foreground text-xs font-semibold transition-all active:scale-95 group/btn shadow-2xs border border-border"
+            >
+              <Users className="w-3.5 h-3.5 text-muted-foreground group-hover/btn:text-primary transition-colors" />
+              <span>{acceptedMembers.length + pendingMembers.length} members</span>
+              <ChevronRight className="w-3 h-3 text-muted-foreground group-hover/btn:text-muted-foreground transition-colors" />
+            </button>
           </div>
         </div>
-      {/* ── 2. Action Buttons (Horizontal Row: Add Expense, Settle Up, Chat) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full order-3 lg:order-2 lg:flex lg:w-auto lg:shrink-0 lg:gap-2.5">
-        {/* Add Expense (Green, prominent) */}
-        <button
-          type="button"
-          onClick={() => setAddExpenseOpen(true)}
-          className="col-span-2 sm:col-span-1 h-11 min-w-0 px-3 sm:px-4 lg:px-5 rounded-xl bg-primary hover:bg-primary/85 text-primary-foreground font-semibold text-xs sm:text-sm whitespace-nowrap flex items-center justify-center gap-1.5 lg:gap-2 transition-colors duration-150 active:scale-[0.98] select-none"
-        >
-          <Plus className="w-4 h-4 shrink-0 stroke-[3]" />
-          <span>Add Expense</span>
-        </button>
+        {/* ── 2. Action Buttons (Horizontal Row: Add Expense, Settle Up, Chat) ── */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full order-3 lg:order-2 lg:flex lg:w-auto lg:shrink-0 lg:gap-2.5">
+          {/* Add Expense (Green, prominent) */}
+          <button
+            type="button"
+            onClick={() => setAddExpenseOpen(true)}
+            className="col-span-2 h-11 min-w-0 shrink-0 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/85 active:scale-[0.98] select-none sm:col-span-1 sm:px-4 sm:text-sm lg:px-5 flex items-center justify-center gap-1.5 lg:gap-2 whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4 shrink-0 stroke-[3]" />
+            <span>Add Expense</span>
+          </button>
 
-        {/* Settle Up (Specific to this group) */}
-        <button
-          type="button"
-          data-tour="group-settle-up"
-          onClick={() => setMemberBalancesOpen(true)}
-          className="h-11 min-w-0 px-2 sm:px-4 lg:px-5 rounded-xl bg-card border border-border text-foreground hover:bg-secondary font-semibold text-xs lg:text-sm whitespace-nowrap flex items-center justify-center gap-1.5 lg:gap-2 transition-colors"
-        >
-          <HandCoins className="w-4 h-4 shrink-0 text-primary" />
-          <span>Settle Up</span>
-        </button>
+          {/* Settle Up (Specific to this group) */}
+          <button
+            type="button"
+            data-tour="group-settle-up"
+            onClick={() => setMemberBalancesOpen(true)}
+            className="h-11 min-w-0 shrink-0 rounded-xl border border-border bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-secondary sm:px-4 lg:px-5 lg:text-sm flex items-center justify-center gap-1.5 lg:gap-2 whitespace-nowrap"
+          >
+            <HandCoins className="w-4 h-4 shrink-0 text-primary" />
+            <span>Settle Up</span>
+          </button>
 
-        {/* Chat (New Feature) */}
-        <button
-          type="button"
-          onClick={() => setChatOpen(true)}
-          className="h-11 min-w-0 px-2 sm:px-4 lg:px-5 rounded-xl bg-card border border-border text-foreground hover:bg-secondary font-semibold text-xs lg:text-sm whitespace-nowrap flex items-center justify-center gap-1.5 lg:gap-2 transition-colors active:scale-[0.98] select-none"
-        >
-          <MessageSquare className="w-4 h-4 shrink-0 text-primary stroke-[2.2]" />
-          <span>Chat</span>
-        </button>
-      </div>
+          {/* Chat (New Feature) */}
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="h-11 min-w-0 shrink-0 rounded-xl border border-border bg-card px-2 text-xs font-semibold text-foreground transition-colors hover:bg-secondary active:scale-[0.98] select-none sm:px-4 lg:px-5 lg:text-sm flex items-center justify-center gap-1.5 lg:gap-2 whitespace-nowrap"
+          >
+            <MessageSquare className="w-4 h-4 shrink-0 text-primary stroke-[2.2]" />
+            <span>Chat</span>
+          </button>
+        </div>
 
         {/* Top-right: Three-dot More menu */}
         <div className="shrink-0 order-2 lg:order-3">
@@ -636,7 +657,9 @@ function GroupDetail() {
                 className="w-11 h-11 rounded-xl flex items-center justify-center text-muted-foreground hover:bg-secondary active:scale-90 transition-all"
                 aria-label="More options"
               >
-                <span className="font-bold text-xl leading-none tracking-wider select-none">···</span>
+                <span className="font-bold text-xl leading-none tracking-wider select-none">
+                  ···
+                </span>
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 p-2 rounded-2xl border-border  bg-card">
@@ -661,9 +684,7 @@ function GroupDetail() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <ArrowLeftRight className="w-4 h-4 shrink-0 text-primary shrink-0" />
-                        <span className="text-sm font-semibold text-foreground">
-                          Auto Settle
-                        </span>
+                        <span className="text-sm font-semibold text-foreground">Auto Settle</span>
                       </div>
                       <button
                         type="button"
@@ -741,7 +762,8 @@ function GroupDetail() {
                       <AlertDialogHeader>
                         <AlertDialogTitle>Delete "{group.name}"?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          This permanently deletes the group, all expenses, and splits. This action cannot be undone.
+                          This permanently deletes the group, all expenses, and splits. This action
+                          cannot be undone.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -761,262 +783,285 @@ function GroupDetail() {
             </PopoverContent>
           </Popover>
         </div>
-
       </header>
-      {isCreator && <AvatarPickerDialog open={avatarMenuOpen} onOpenChange={setAvatarMenuOpen} kind="group"
-        value={group.avatar_url} onSave={saveGroupAvatar} />}
+      {isCreator && (
+        <AvatarPickerDialog
+          open={avatarMenuOpen}
+          onOpenChange={setAvatarMenuOpen}
+          kind="group"
+          value={group.avatar_url}
+          onSave={saveGroupAvatar}
+        />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <aside className="space-y-3 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-5 lg:self-start">
-      <GroupBalanceCard
-        totalOwe={groupTotalOwe}
-        totalOwed={groupTotalOwed}
-        debts={visibleDebts}
-        userId={userId}
-        profileMap={profileMap}
-        nameOfDisplay={nameOfDisplay}
-        onOpenBalances={() => setMemberBalancesOpen(true)}
-      />
+        <aside className="space-y-3 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-5 lg:self-start">
+          <GroupBalanceCard
+            totalOwe={groupTotalOwe}
+            totalOwed={groupTotalOwed}
+            debts={visibleDebts}
+            userId={userId}
+            profileMap={profileMap}
+            nameOfDisplay={nameOfDisplay}
+            onOpenBalances={() => setMemberBalancesOpen(true)}
+          />
 
-      <AutoSettleExplainerCard
-        iOwe={visibleDebts
-          .filter((d) => d.from === userId)
-          .map((d) => ({ id: d.to, name: nameOfDisplay(d.to), amount: d.amount, groupName: group.name }))}
-        owedToMe={owedToMeInGroup.map((d) => ({
-          id: d.from,
-          name: nameOfDisplay(d.from),
-          amount: d.amount,
-          groupName: group.name,
-        }))}
-        allowDebtTransfer={!!group.allow_debt_transfer}
-        onTransferClick={(candidate) => setQuickTransferCandidate(candidate)}
-      />
+          <AutoSettleExplainerCard
+            iOwe={visibleDebts
+              .filter((d) => d.from === userId)
+              .map((d) => ({
+                id: d.to,
+                name: nameOfDisplay(d.to),
+                amount: d.amount,
+                groupName: group.name,
+              }))}
+            owedToMe={owedToMeInGroup.map((d) => ({
+              id: d.from,
+              name: nameOfDisplay(d.from),
+              amount: d.amount,
+              groupName: group.name,
+            }))}
+            allowDebtTransfer={!!group.allow_debt_transfer}
+            onTransferClick={(candidate) => setQuickTransferCandidate(candidate)}
+          />
 
-      <div className="glass-panel p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold">Your settlements</h2>
-          <button type="button" onClick={() => setMemberBalancesOpen(true)} className="text-xs font-semibold text-primary">View all</button>
-        </div>
-        <div className="mt-3 space-y-2">
-          {visibleDebts.length === 0 ? <p className="text-sm text-muted-foreground">No open balances</p> :
-            visibleDebts.slice(0, 3).map(d => {
-              const other = d.to === userId ? d.from : d.to;
-              return <PendingSettlementDropdownRow key={`${d.from}-${d.to}`} debt={d} userId={userId}
-                counterpartyName={nameOfDisplay(other)} counterpartyId={other}
-                counterpartyUsername={profileMap.get(other)?.username ?? null}
-                counterpartyInitials={nameOfDisplay(other).slice(0, 2).toUpperCase()}
-                counterpartyAvatarUrl={profileMap.get(other)?.avatar_url ?? null}
-                groupName={group.name} groupId={groupId} payeeUpiId={profileMap.get(d.to)?.upi_id ?? null}
-                allowDebtTransfer={!!group.allow_debt_transfer}
-                eligibleDebtors={owedToMeInGroup.filter(x => x.from !== d.to)} profileMap={profileMap} />;
-            })}
-        </div>
-      </div>
-      </aside>
-      <section className="space-y-4 lg:col-start-1 lg:row-start-1">
-        <GroupAnalyticsCard
-          expenses={filteredExpenses}
-          splits={splitsQuery.data ?? []}
-          nameOfDisplay={nameOfDisplay}
-        />
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-base font-bold text-foreground">Expenses</h2>
-            {datePreset !== "all" && (
-              <span className="text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">
-                {PRESETS.find((p) => p.id === datePreset)?.label || "Filtered"}
-              </span>
-            )}
-          </div>
-
-          {/* Range Button opposite to Expenses */}
-          <Popover open={rangePopoverOpen} onOpenChange={setRangePopoverOpen}>
-            <PopoverTrigger asChild>
+          <div className="glass-panel p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold">Your settlements</h2>
               <button
                 type="button"
-                className={cn(
-                  "h-8 px-3 rounded-xl font-semibold text-xs flex items-center gap-1.5 transition-all border shadow-2xs select-none active:scale-95",
-                  datePreset !== "all"
-                    ? "bg-primary/10 border-primary/25 text-primary font-bold"
-                    : "bg-card border-border text-foreground hover:bg-secondary hover:text-foreground",
-                )}
+                onClick={() => setMemberBalancesOpen(true)}
+                className="text-xs font-semibold text-primary"
               >
-                <CalendarDays className="w-3.5 h-3.5 text-primary" />
-                <span>
-                  {datePreset === "all"
-                    ? "Range"
-                    : PRESETS.find((p) => p.id === datePreset)?.label || "Range"}
-                </span>
-                <ChevronDown className="w-3 h-3 text-muted-foreground" />
+                View all
               </button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              className="w-[280px] p-2.5 rounded-2xl border-border  bg-card space-y-2"
-            >
-              <div className="flex items-center justify-between px-1 pb-1 border-b border-border">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  Select Range
-                </span>
-                {datePreset !== "all" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDatePreset("all");
-                      setVisibleExpenseCount(6);
-                      setRangePopoverOpen(false);
-                    }}
-                    className="text-[11px] font-bold text-primary hover:text-primary"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                {PRESETS.map((p) => {
-                  const isSelected = datePreset === p.id;
+            </div>
+            <div className="mt-3 space-y-2">
+              {visibleDebts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No open balances</p>
+              ) : (
+                visibleDebts.slice(0, 3).map((d) => {
+                  const other = d.to === userId ? d.from : d.to;
                   return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setDatePreset(p.id);
-                        setVisibleExpenseCount(6);
-                        if (p.id !== "custom") {
-                          setRangePopoverOpen(false);
-                        }
-                      }}
-                      className={cn(
-                        "w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors text-left",
-                        isSelected
-                          ? "bg-primary/10 text-primary font-bold"
-                          : "text-foreground hover:bg-secondary",
-                      )}
-                    >
-                      <span>{p.label}</span>
-                      {isSelected && <Check className="w-4 h-4 text-primary" />}
-                    </button>
+                    <PendingSettlementDropdownRow
+                      key={`${d.from}-${d.to}`}
+                      debt={d}
+                      userId={userId}
+                      counterpartyName={nameOfDisplay(other)}
+                      counterpartyId={other}
+                      counterpartyUsername={profileMap.get(other)?.username ?? null}
+                      counterpartyInitials={nameOfDisplay(other).slice(0, 2).toUpperCase()}
+                      counterpartyAvatarUrl={profileMap.get(other)?.avatar_url ?? null}
+                      groupName={group.name}
+                      groupId={groupId}
+                      payeeUpiId={profileMap.get(d.to)?.upi_id ?? null}
+                      allowDebtTransfer={!!group.allow_debt_transfer}
+                      eligibleDebtors={owedToMeInGroup.filter((x) => x.from !== d.to)}
+                      profileMap={profileMap}
+                    />
                   );
-                })}
-              </div>
-
-              {/* Custom Date Range Pickers */}
-              {datePreset === "custom" && (
-                <div className="pt-2 border-t border-border space-y-2">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] font-bold text-muted-foreground">From</label>
-                      <input
-                        type="date"
-                        value={customFrom}
-                        onChange={(e) => {
-                          setCustomFrom(e.target.value);
-                          setVisibleExpenseCount(6);
-                        }}
-                        className="w-full bg-secondary border border-border rounded-xl px-2.5 py-1.5 text-xs text-foreground outline-none mt-1"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-muted-foreground">To</label>
-                      <input
-                        type="date"
-                        value={customTo}
-                        onChange={(e) => {
-                          setCustomTo(e.target.value);
-                          setVisibleExpenseCount(6);
-                        }}
-                        className="w-full bg-secondary border border-border rounded-xl px-2.5 py-1.5 text-xs text-foreground outline-none mt-1"
-                      />
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="w-full h-8 rounded-xl bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-semibold"
-                    onClick={() => setRangePopoverOpen(false)}
-                  >
-                    Apply Range
-                  </Button>
-                </div>
+                })
               )}
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        {/* Expense & Debt Transfer List */}
-        {combinedFeed.length === 0 ? (
-          <div className="rounded-2xl bg-card border border-border p-8 text-center">
-            <p className="text-sm font-semibold text-foreground">
-              No expenses in this period
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {expenses.length === 0 && debtTransfers.length === 0
-                ? "Tap Add Expense to get started"
-                : "Try adjusting your filters"}
-            </p>
+            </div>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {groupedFeed.map((feedGroup) => (
-              <MotionReveal key={feedGroup.key} className="space-y-2">
-                <h3
+        </aside>
+        <section className="space-y-4 lg:col-start-1 lg:row-start-1">
+          <GroupAnalyticsCard
+            expenses={filteredExpenses}
+            splits={splitsQuery.data ?? []}
+            nameOfDisplay={nameOfDisplay}
+          />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-base font-bold text-foreground">Expenses</h2>
+              {datePreset !== "all" && (
+                <span className="text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">
+                  {PRESETS.find((p) => p.id === datePreset)?.label || "Filtered"}
+                </span>
+              )}
+            </div>
+
+            {/* Range Button opposite to Expenses */}
+            <Popover open={rangePopoverOpen} onOpenChange={setRangePopoverOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
                   className={cn(
-                    "flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest px-1",
-                    feedGroup.key === "today" ? "text-primary" : "text-muted-foreground"
+                    "h-8 px-3 rounded-xl font-semibold text-xs flex items-center gap-1.5 transition-all border shadow-2xs select-none active:scale-95",
+                    datePreset !== "all"
+                      ? "bg-primary/10 border-primary/25 text-primary font-bold"
+                      : "bg-card border-border text-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "w-1.5 h-1.5 rounded-full",
-                      feedGroup.key === "today"
-                        ? "bg-primary "
-                        : "bg-secondary"
-                    )}
-                  />
-                  {feedGroup.label}
-                </h3>
-                <div className="glass-panel overflow-hidden">
-                  {feedGroup.items.map((item) => (
-                    <div key={item.id} className="inset-row ui-content-enter">
-                      {item.kind === "expense" ? (
-                        <ExpenseRow
-                          expense={item.expense}
-                          currentUserId={userId}
-                          creatorDisplayName={nameOfDisplay(item.expense.created_by)}
-                          canRemove={canDeleteExpense(item.expense, userId)}
-                          removeBusy={removeExpenseMutation.isPending}
-                          onRemove={() => removeExpenseMutation.mutate(item.expense.id)}
-                          initialSplits={splitsByExpense[item.expense.id]}
-                          acceptedMembers={acceptedMembers.map((member) => ({
-                            id: member.user_id,
-                            name: nameOf(member.user_id),
-                          }))}
-                        />
-                      ) : (
-                        <DebtTransferRow
-                          transfer={item.transfer}
-                          nameOfDisplay={nameOfDisplay}
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </MotionReveal>
-            ))}
-
-            {hasMoreExpenses && (
-              <button
-                type="button"
-                className="w-full py-2.5 rounded-2xl bg-card border border-border text-xs font-bold text-foreground hover:bg-secondary transition-all active:scale-[0.99] shadow-2xs mt-4"
-                onClick={() => setVisibleExpenseCount((count) => count + 6)}
+                  <CalendarDays className="w-3.5 h-3.5 text-primary" />
+                  <span>
+                    {datePreset === "all"
+                      ? "Range"
+                      : PRESETS.find((p) => p.id === datePreset)?.label || "Range"}
+                  </span>
+                  <ChevronDown className="w-3 h-3 text-muted-foreground" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-[280px] p-2.5 rounded-2xl border-border  bg-card space-y-2"
               >
-                Load more expenses
-              </button>
-            )}
+                <div className="flex items-center justify-between px-1 pb-1 border-b border-border">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                    Select Range
+                  </span>
+                  {datePreset !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDatePreset("all");
+                        setVisibleExpenseCount(6);
+                        setRangePopoverOpen(false);
+                      }}
+                      className="text-[11px] font-bold text-primary hover:text-primary"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  {PRESETS.map((p) => {
+                    const isSelected = datePreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setDatePreset(p.id);
+                          setVisibleExpenseCount(6);
+                          if (p.id !== "custom") {
+                            setRangePopoverOpen(false);
+                          }
+                        }}
+                        className={cn(
+                          "w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors text-left",
+                          isSelected
+                            ? "bg-primary/10 text-primary font-bold"
+                            : "text-foreground hover:bg-secondary",
+                        )}
+                      >
+                        <span>{p.label}</span>
+                        {isSelected && <Check className="w-4 h-4 text-primary" />}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Date Range Pickers */}
+                {datePreset === "custom" && (
+                  <div className="pt-2 border-t border-border space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">From</label>
+                        <input
+                          type="date"
+                          value={customFrom}
+                          onChange={(e) => {
+                            setCustomFrom(e.target.value);
+                            setVisibleExpenseCount(6);
+                          }}
+                          className="w-full bg-secondary border border-border rounded-xl px-2.5 py-1.5 text-xs text-foreground outline-none mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">To</label>
+                        <input
+                          type="date"
+                          value={customTo}
+                          onChange={(e) => {
+                            setCustomTo(e.target.value);
+                            setVisibleExpenseCount(6);
+                          }}
+                          className="w-full bg-secondary border border-border rounded-xl px-2.5 py-1.5 text-xs text-foreground outline-none mt-1"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full h-8 rounded-xl bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-semibold"
+                      onClick={() => setRangePopoverOpen(false)}
+                    >
+                      Apply Range
+                    </Button>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
           </div>
-        )}
-      </section>
+
+          {/* Expense & Debt Transfer List */}
+          {combinedFeed.length === 0 ? (
+            <div className="rounded-2xl bg-card border border-border p-8 text-center">
+              <p className="text-sm font-semibold text-foreground">No expenses in this period</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {expenses.length === 0 && debtTransfers.length === 0
+                  ? "Tap Add Expense to get started"
+                  : "Try adjusting your filters"}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {groupedFeed.map((feedGroup) => (
+                <MotionReveal key={feedGroup.key} className="space-y-2">
+                  <h3
+                    className={cn(
+                      "flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest px-1",
+                      feedGroup.key === "today" ? "text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "w-1.5 h-1.5 rounded-full",
+                        feedGroup.key === "today" ? "bg-primary " : "bg-secondary",
+                      )}
+                    />
+                    {feedGroup.label}
+                  </h3>
+                  <div className="glass-panel overflow-hidden">
+                    {feedGroup.items.map((item) => (
+                      <div key={item.id} className="inset-row ui-content-enter">
+                        {item.kind === "expense" ? (
+                          <ExpenseRow
+                            expense={item.expense}
+                            currentUserId={userId}
+                            creatorDisplayName={nameOfDisplay(item.expense.created_by)}
+                            canRemove={canDeleteExpense(item.expense, userId)}
+                            removeBusy={removeExpenseMutation.isPending}
+                            onRemove={() => removeExpenseMutation.mutate(item.expense.id)}
+                            initialSplits={splitsByExpense[item.expense.id]}
+                            acceptedMembers={acceptedMembers.map((member) => ({
+                              id: member.user_id,
+                              name: nameOf(member.user_id),
+                            }))}
+                          />
+                        ) : (
+                          <DebtTransferRow transfer={item.transfer} nameOfDisplay={nameOfDisplay} />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </MotionReveal>
+              ))}
+
+              {hasMoreExpenses && (
+                <button
+                  type="button"
+                  className="w-full py-2.5 rounded-2xl bg-card border border-border text-xs font-bold text-foreground hover:bg-secondary transition-all active:scale-[0.99] shadow-2xs mt-4"
+                  onClick={() => setVisibleExpenseCount((count) => count + 6)}
+                >
+                  Load more expenses
+                </button>
+              )}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* ── Add Expense Dialog Controlled ── */}
@@ -1063,20 +1108,20 @@ function GroupDetail() {
 
       {/* ── Dedicated Group Chat Page ── */}
       <AnimatePresence>
-      {chatOpen && (
-        <GroupChatPage
-          group={group}
-          currentUserId={userId}
-          members={members}
-          profileMap={profileMap}
-          onClose={() => setChatOpen(false)}
-          onCreateExpenseFromMessage={(draft) => {
-            setChatOpen(false);
-            setChatExpenseDraft(draft);
-            setAddExpenseOpen(true);
-          }}
-        />
-      )}
+        {chatOpen && (
+          <GroupChatPage
+            group={group}
+            currentUserId={userId}
+            members={members}
+            profileMap={profileMap}
+            onClose={() => setChatOpen(false)}
+            onCreateExpenseFromMessage={(draft) => {
+              setChatOpen(false);
+              setChatExpenseDraft(draft);
+              setAddExpenseOpen(true);
+            }}
+          />
+        )}
       </AnimatePresence>
 
       {quickTransferCandidate && quickTransferCandidate.creditorId && (
@@ -1090,7 +1135,9 @@ function GroupDetail() {
           creditorId={quickTransferCandidate.creditorId}
           creditorName={quickTransferCandidate.creditorName}
           owedToCreditor={quickTransferCandidate.owedToCreditor}
-          eligibleDebtors={owedToMeInGroup.filter((x) => x.from !== quickTransferCandidate.creditorId)}
+          eligibleDebtors={owedToMeInGroup.filter(
+            (x) => x.from !== quickTransferCandidate.creditorId,
+          )}
           profileMap={profileMap}
         />
       )}
@@ -1104,7 +1151,10 @@ function GroupDetail() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="group-name-input" className="text-xs font-semibold text-muted-foreground">
+            <Label
+              htmlFor="group-name-input"
+              className="text-xs font-semibold text-muted-foreground"
+            >
               Group Name
             </Label>
             <Input
@@ -1133,7 +1183,9 @@ function GroupDetail() {
             <Button
               type="button"
               onClick={handleUpdateGroupName}
-              disabled={!newGroupName.trim() || newGroupName.trim() === group.name || isUpdatingName}
+              disabled={
+                !newGroupName.trim() || newGroupName.trim() === group.name || isUpdatingName
+              }
               className="rounded-xl h-10 bg-primary hover:bg-primary/85 text-primary-foreground font-semibold flex-1 sm:flex-none"
             >
               {isUpdatingName ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
@@ -1152,10 +1204,12 @@ function GroupDetail() {
         open={membersListOpen}
         onOpenChange={setMembersListOpen}
         onInviteClick={() => setInviteModalOpen(true)}
-        myFriendsIds={new Set((friendsQuery.data ?? []).map(f => f.friend_id))}
+        myFriendsIds={new Set((friendsQuery.data ?? []).map((f) => f.friend_id))}
         requestedUserIds={requestedUserIds}
         onAddFriend={(friendId) => addFriendMutation.mutate(friendId)}
-        isAddingFriend={addFriendMutation.isPending ? (addFriendMutation.variables as string) : null}
+        isAddingFriend={
+          addFriendMutation.isPending ? (addFriendMutation.variables as string) : null
+        }
       />
       {/* ── One-time Auto Settle Feature Walkthrough ── */}
       <AutoSettleTour
@@ -1182,7 +1236,12 @@ function GroupDetail() {
 // GroupBalanceCard with 3D Tilt, Continuous Wave, Split Bar & Breakdown Toggle
 // ─────────────────────────────────────────────────────────────────────────────
 function GroupBalanceCard({
-  totalOwe, totalOwed, debts, userId, nameOfDisplay, onOpenBalances,
+  totalOwe,
+  totalOwed,
+  debts,
+  userId,
+  nameOfDisplay,
+  onOpenBalances,
 }: {
   totalOwe: number;
   totalOwed: number;
@@ -1194,36 +1253,82 @@ function GroupBalanceCard({
 }) {
   const [showBreakdown, setShowBreakdown] = useState(false);
   const total = totalOwe + totalOwed;
-  const oweRatio = total > 0 ? totalOwe / total * 100 : 0;
+  const oweRatio = total > 0 ? (totalOwe / total) * 100 : 0;
   return (
     <section className="glass-panel p-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Balance Summary</h2>
-        <button type="button" onClick={(event) => { event.stopPropagation(); setShowBreakdown(!showBreakdown); }}
-          className="rounded-xl bg-secondary p-2 text-muted-foreground" aria-label="Toggle balance breakdown" aria-pressed={showBreakdown}>
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Balance Summary
+        </h2>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            setShowBreakdown(!showBreakdown);
+          }}
+          className="rounded-xl bg-secondary p-2 text-muted-foreground"
+          aria-label="Toggle balance breakdown"
+          aria-pressed={showBreakdown}
+        >
           <ArrowLeftRight size={16} />
         </button>
       </div>
       {showBreakdown ? (
         <div className="ui-content-enter mt-3 space-y-2">
-          {debts.length ? debts.map(d => (
-            <div key={d.from + d.to} className="flex justify-between gap-2 text-sm">
-              <span className="truncate">{nameOfDisplay(d.from === userId ? d.to : d.from)}</span>
-              <span className={cn("tabular-nums font-semibold", d.from === userId ? "text-warning" : "text-primary")}><BalanceAmount value={d.amount} /></span>
-            </div>
-          )) : <p className="text-sm text-muted-foreground">No pending balances.</p>}
+          {debts.length ? (
+            debts.map((d) => (
+              <div key={d.from + d.to} className="flex items-center gap-3 text-sm">
+                <span className="min-w-0 flex-1 break-words leading-snug">
+                  {nameOfDisplay(d.from === userId ? d.to : d.from)}
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 whitespace-nowrap tabular-nums font-semibold",
+                    d.from === userId ? "text-warning" : "text-primary",
+                  )}
+                >
+                  <BalanceAmount value={d.amount} />
+                </span>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-muted-foreground">No pending balances.</p>
+          )}
         </div>
       ) : (
-        <button type="button" onClick={onOpenBalances} className="mt-3 grid w-full grid-cols-2 gap-3 text-left">
-          <span className="text-xs text-muted-foreground">You owe<span className="mt-1 block text-lg font-semibold text-warning tabular-nums"><BalanceAmount value={totalOwe} /></span></span>
-          <span className="text-xs text-muted-foreground">Owed to you<span className="mt-1 block text-lg font-semibold text-primary tabular-nums"><BalanceAmount value={totalOwed} /></span></span>
+        <button
+          type="button"
+          onClick={onOpenBalances}
+          className="mt-3 grid w-full grid-cols-2 gap-3 text-left"
+        >
+          <span className="text-xs text-muted-foreground">
+            You owe
+            <span className="mt-1 block text-lg font-semibold text-warning tabular-nums">
+              <BalanceAmount value={totalOwe} />
+            </span>
+          </span>
+          <span className="text-xs text-muted-foreground">
+            Owed to you
+            <span className="mt-1 block text-lg font-semibold text-primary tabular-nums">
+              <BalanceAmount value={totalOwed} />
+            </span>
+          </span>
         </button>
       )}
       <div className="mt-4 flex h-1.5 overflow-hidden rounded-full bg-secondary">
         <span className="balance-segment bg-warning" style={{ width: oweRatio + "%" }} />
-        <span className="balance-segment bg-primary" style={{ width: (total > 0 ? 100 - oweRatio : 0) + "%" }} />
+        <span
+          className="balance-segment bg-primary"
+          style={{ width: (total > 0 ? 100 - oweRatio : 0) + "%" }}
+        />
       </div>
-      <button type="button" onClick={onOpenBalances} className="mt-3 text-xs font-semibold text-primary">Your balance breakdown · View All →</button>
+      <button
+        type="button"
+        onClick={onOpenBalances}
+        className="mt-3 whitespace-nowrap text-xs font-semibold text-primary"
+      >
+        Your balance breakdown · View All →
+      </button>
     </section>
   );
 }
@@ -1265,25 +1370,32 @@ const ExpenseRow = memo(function ExpenseRow({
         role="button"
         tabIndex={0}
         onClick={() => setDetailsOpen(true)}
-        onKeyDown={event => {
-          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+        onKeyDown={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            (event.key === "Enter" || event.key === " ")
+          ) {
             event.preventDefault();
             setDetailsOpen(true);
           }
         }}
         className="flex flex-wrap items-center justify-between gap-2 p-4 bg-transparent hover:bg-[var(--surface-hover)] transition-colors cursor-pointer select-none"
       >
-        <div className="flex items-center gap-3 min-w-0 flex-1 basis-[9rem]">
+        <div className="flex min-w-0 flex-1 basis-[9rem] items-center gap-3">
           <CategoryIcon description={cleanDescription} size="md" />
-          <div className="min-w-0">
-            <p className="font-display font-bold text-sm text-foreground truncate">{cleanDescription}</p>
-            <p className="text-xs text-muted-foreground font-medium truncate mt-0.5">{subtitle}</p>
+          <div className="min-w-0 flex-1">
+            <p className="break-words font-display text-sm font-bold leading-snug text-foreground">
+              {cleanDescription}
+            </p>
+            <p className="mt-0.5 break-words text-xs font-medium leading-snug text-muted-foreground">
+              {subtitle}
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <div className="text-right">
-            <p className="font-display font-bold tabular-nums text-sm sm:text-base text-foreground">
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="shrink-0 text-right">
+            <p className="whitespace-nowrap font-display text-sm font-bold tabular-nums text-foreground sm:text-base">
               {formatCurrency(Number(expense.amount))}
             </p>
           </div>
@@ -1301,7 +1413,7 @@ const ExpenseRow = memo(function ExpenseRow({
                   trigger={
                     <button
                       type="button"
-                      className="p-1 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
                       title="Edit"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -1314,7 +1426,7 @@ const ExpenseRow = memo(function ExpenseRow({
                   <button
                     type="button"
                     disabled={removeBusy}
-                    className="p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                     title="Delete"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1427,9 +1539,7 @@ function GroupMembersDialog({
                 const p = profileMap.get(m.user_id);
                 const isMe = m.user_id === currentUserId;
                 const isAdmin = m.user_id === group.created_by;
-                const dName = isMe
-                  ? "You"
-                  : p?.full_name?.trim() || p?.username?.trim() || "User";
+                const dName = isMe ? "You" : p?.full_name?.trim() || p?.username?.trim() || "User";
                 const avatarText = (p?.full_name || p?.username || "U").slice(0, 2).toUpperCase();
 
                 return (
@@ -1454,7 +1564,9 @@ function GroupMembersDialog({
                           )}
                         </div>
                         {p?.username && (
-                          <p className="text-[11px] text-muted-foreground truncate">@{p.username}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">
+                            @{p.username}
+                          </p>
                         )}
                       </div>
                     </div>
@@ -1477,7 +1589,7 @@ function GroupMembersDialog({
                             "text-[10px] font-bold px-2 py-1 rounded-lg shadow-2xs transition-colors flex items-center gap-1",
                             requestedUserIds.has(m.user_id)
                               ? "bg-primary/10 text-primary"
-                              : "bg-primary hover:bg-primary/85 text-primary-foreground"
+                              : "bg-primary hover:bg-primary/85 text-primary-foreground",
                           )}
                         >
                           {isAddingFriend === m.user_id ? (
@@ -1525,7 +1637,9 @@ function GroupMembersDialog({
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-foreground truncate">{dName}</p>
                           {p?.username && (
-                            <p className="text-[10px] text-muted-foreground truncate">@{p.username}</p>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              @{p.username}
+                            </p>
                           )}
                         </div>
                       </div>
@@ -1575,14 +1689,17 @@ const DebtTransferRow = memo(function DebtTransferRow({
             {middleName} paid {newDebtorName}
           </p>
           <p className="text-[11px] text-muted-foreground font-medium truncate mt-0.5">
-            Debt shifted to {creditorName}{transfer.note?.trim() ? ` • ${transfer.note.trim()}` : ""}
+            Debt shifted to {creditorName}
+            {transfer.note?.trim() ? ` • ${transfer.note.trim()}` : ""}
             {timeStr ? ` • ${timeStr}` : ""}
           </p>
         </div>
       </div>
 
       <div className="text-right shrink-0 pl-2">
-        <p className="font-display font-bold tabular-nums text-sm text-muted-foreground">{amountText}</p>
+        <p className="font-display font-bold tabular-nums text-sm text-muted-foreground">
+          {amountText}
+        </p>
       </div>
     </div>
   );
@@ -1636,9 +1753,15 @@ function MemberBalancesDialog({
                 debt={d}
                 userId={userId}
                 counterpartyName={nameOfDisplay(d.to === userId ? d.from : d.to)}
-                counterpartyUsername={profileMap.get(d.to === userId ? d.from : d.to)?.username ?? null}
-                counterpartyInitials={nameOfDisplay(d.to === userId ? d.from : d.to).slice(0, 2).toUpperCase()}
-                counterpartyAvatarUrl={profileMap.get(d.to === userId ? d.from : d.to)?.avatar_url || null}
+                counterpartyUsername={
+                  profileMap.get(d.to === userId ? d.from : d.to)?.username ?? null
+                }
+                counterpartyInitials={nameOfDisplay(d.to === userId ? d.from : d.to)
+                  .slice(0, 2)
+                  .toUpperCase()}
+                counterpartyAvatarUrl={
+                  profileMap.get(d.to === userId ? d.from : d.to)?.avatar_url || null
+                }
                 groupName={groupName}
                 payeeUpiId={profileMap.get(d.to)?.upi_id ?? null}
                 groupId={groupId}
@@ -1716,7 +1839,7 @@ function InviteDialog({
       toast.success("Invite sent!");
       queryClient.invalidateQueries({ queryKey: ["group-members", groupId] });
       queryClient.invalidateQueries({ queryKey: ["friends-not-in-group", inviterId, groupId] });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(getCleanErrorMessage(err));
     } finally {
       setInvitingUserId(null);
@@ -1746,8 +1869,8 @@ function InviteDialog({
       try {
         await inviteToGroup({ groupId, groupName, targetUserId: friendId, inviterId });
         successCount++;
-      } catch (e: any) {
-        toast.error(e.message || "Could not invite friend");
+      } catch (e: unknown) {
+        toast.error(getCleanErrorMessage(e) || "Could not invite friend");
       }
     }
     setInvitingAll(false);
@@ -1796,7 +1919,9 @@ function InviteDialog({
         </div>
 
         <DialogHeader className="px-6 py-5 border-b border-border shrink-0">
-          <DialogTitle className="font-display font-bold text-foreground">Invite to Group</DialogTitle>
+          <DialogTitle className="font-display font-bold text-foreground">
+            Invite to Group
+          </DialogTitle>
         </DialogHeader>
 
         {/* Tab Pills */}
@@ -1829,7 +1954,9 @@ function InviteDialog({
               <div className="py-8 text-center">
                 <UserPlus className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
                 <p className="text-sm font-semibold text-muted-foreground">No friends to invite</p>
-                <p className="text-xs text-muted-foreground mt-0.5">All your friends are already in this group, or you have no friends yet.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  All your friends are already in this group, or you have no friends yet.
+                </p>
               </div>
             ) : (
               <>
@@ -1860,7 +1987,11 @@ function InviteDialog({
                       </div>
                       <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-bold text-sm flex items-center justify-center shrink-0">
                         {p?.avatar_url ? (
-                          <img src={p.avatar_url} alt={name} className="w-full h-full rounded-full object-cover" />
+                          <img
+                            src={p.avatar_url}
+                            alt={name}
+                            className="w-full h-full rounded-full object-cover"
+                          />
                         ) : (
                           name.slice(0, 2).toUpperCase()
                         )}
@@ -1885,7 +2016,10 @@ function InviteDialog({
                     ) : (
                       <UserPlus className="w-4 h-4" />
                     )}
-                    Invite {selectedFriends.length > 0 ? `${selectedFriends.length} Friend${selectedFriends.length > 1 ? "s" : ""}` : "Friends"}
+                    Invite{" "}
+                    {selectedFriends.length > 0
+                      ? `${selectedFriends.length} Friend${selectedFriends.length > 1 ? "s" : ""}`
+                      : "Friends"}
                   </button>
                 </div>
               </>
@@ -1934,7 +2068,9 @@ function InviteDialog({
                         </Avatar>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-foreground truncate">{name}</p>
-                          {uname && <p className="text-[10px] text-muted-foreground truncate">{uname}</p>}
+                          {uname && (
+                            <p className="text-[10px] text-muted-foreground truncate">{uname}</p>
+                          )}
                         </div>
                       </div>
 
@@ -1965,7 +2101,9 @@ function InviteDialog({
             ) : username.trim() ? (
               !isSearching && (
                 <div className="py-6 text-center space-y-3">
-                  <p className="text-xs text-muted-foreground">No users found matching "{username}"</p>
+                  <p className="text-xs text-muted-foreground">
+                    No users found matching "{username}"
+                  </p>
                   <Button
                     type="button"
                     disabled={searchMutation.isPending}
@@ -2081,7 +2219,8 @@ function PendingSettlementDropdownRow({
               isNegative ? "text-warning" : "text-primary",
             )}
           >
-            {isNegative ? "−" : "+"}{formatCurrency(debt.amount)}
+            {isNegative ? "−" : "+"}
+            {formatCurrency(debt.amount)}
           </p>
 
           {isNegative ? (

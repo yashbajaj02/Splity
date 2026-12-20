@@ -100,11 +100,14 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
-            caches.open(SHELL_CACHE).then((cache) => {
-              cache.put(request, clone);
-              cache.put("/offline-shell", clone);
-              cache.put(url.pathname, clone);
-            }).catch(() => {});
+            caches
+              .open(SHELL_CACHE)
+              .then((cache) => {
+                cache.put(request, clone);
+                cache.put("/offline-shell", clone);
+                cache.put(url.pathname, clone);
+              })
+              .catch(() => {});
           }
           return response;
         })
@@ -119,7 +122,10 @@ self.addEventListener("fetch", (event) => {
           const shell = await caches.match("/offline-shell");
           if (shell) return shell;
 
-          const appMatch = (await caches.match("/app")) || (await caches.match("/")) || (await caches.match("/auth"));
+          const appMatch =
+            (await caches.match("/app")) ||
+            (await caches.match("/")) ||
+            (await caches.match("/auth"));
           if (appMatch) return appMatch;
 
           // Ultimate fallback: styled offline HTML page with auto-retry
@@ -139,7 +145,10 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
-            caches.open(API_CACHE).then((cache) => cache.put(request, clone)).catch(() => {});
+            caches
+              .open(API_CACHE)
+              .then((cache) => cache.put(request, clone))
+              .catch(() => {});
           }
           return response;
         })
@@ -171,7 +180,10 @@ self.addEventListener("fetch", (event) => {
           .then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
               const clone = networkResponse.clone();
-              caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone)).catch(() => {});
+              caches
+                .open(STATIC_CACHE)
+                .then((cache) => cache.put(request, clone))
+                .catch(() => {});
             }
             return networkResponse;
           })

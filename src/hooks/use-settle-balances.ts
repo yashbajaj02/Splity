@@ -27,7 +27,8 @@ export function useSettleBalances(userId: string, preloadedGroups?: Group[]) {
     queryKey: ["settle", userId] as const,
     queryFn: async () => {
       // Reuse preloaded groups or existing React Query cache to avoid duplicate network roundtrips
-      const cachedGroups = preloadedGroups ?? queryClient.getQueryData<Group[]>(["my-groups", userId]);
+      const cachedGroups =
+        preloadedGroups ?? queryClient.getQueryData<Group[]>(["my-groups", userId]);
       const groups = cachedGroups !== undefined ? cachedGroups : await getMyGroups(userId);
       if (!groups || groups.length === 0) {
         const emptyResult = { iOwe: [], owedToMe: [], groupBalances: {} as Record<string, number> };
@@ -87,14 +88,17 @@ export function useSettleBalances(userId: string, preloadedGroups?: Group[]) {
       const groupBalances: Record<string, number> = {};
       groups.forEach((group, index) => {
         const groupExpenses = expenseArrays[index];
-        const expenseIds = new Set(groupExpenses.map(expense => expense.id));
+        const expenseIds = new Set(groupExpenses.map((expense) => expense.id));
         const groupSplits: Record<string, ExpenseSplit[]> = {};
         for (const split of splitsArrays[index]) {
           if (expenseIds.has(split.expense_id)) (groupSplits[split.expense_id] ??= []).push(split);
         }
         const debts = computePairwiseDebts(groupExpenses, groupSplits, transferArrays[index]);
-        groupBalances[group.id] = debts.reduce((net, debt) =>
-          net + (debt.to === userId ? debt.amount : 0) - (debt.from === userId ? debt.amount : 0), 0);
+        groupBalances[group.id] = debts.reduce(
+          (net, debt) =>
+            net + (debt.to === userId ? debt.amount : 0) - (debt.from === userId ? debt.amount : 0),
+          0,
+        );
       });
 
       const result = {

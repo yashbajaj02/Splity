@@ -60,7 +60,11 @@ export function DashboardUserAnalysisCard({
           aria-label="Analysis timeframe"
           className="theme-segments relative isolate inline-flex items-center rounded-full border border-border p-1"
         >
-          <ElasticPill activeKey={period} className="bg-primary shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_28%,transparent)]" radius={9999} />
+          <ElasticPill
+            activeKey={period}
+            className="bg-primary shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_28%,transparent)]"
+            radius={9999}
+          />
           {PERIODS.map(({ id, label }) => {
             const active = period === id;
             return (
@@ -72,7 +76,9 @@ export function DashboardUserAnalysisCard({
                 onClick={() => setPeriod(id)}
                 className={cn(
                   "relative h-8 rounded-full px-3.5 text-xs font-semibold transition-colors duration-200",
-                  active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  active
+                    ? "text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}
@@ -90,7 +96,9 @@ export function DashboardUserAnalysisCard({
         <div className="mt-5 grid gap-4 lg:grid-cols-12 lg:items-center">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-7">
             <div className="rounded-2xl border border-border bg-[var(--surface-tint)] p-3.5">
-              <p className="text-[11px] font-medium text-muted-foreground">{analysis.periodLabel} spend</p>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {analysis.periodLabel} spend
+              </p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums text-foreground">
                 {formatCurrency(analysis.totalSpent)}
               </p>
@@ -124,12 +132,15 @@ export function DashboardUserAnalysisCard({
               <p
                 className={cn(
                   "mt-1 font-display text-base font-semibold tabular-nums",
-                  analysis.chainCount > 0 || analysis.totalOwe > 0.005 ? "text-warning" : "text-primary",
+                  analysis.chainCount > 0 || analysis.totalOwe > 0.005
+                    ? "text-warning"
+                    : "text-primary",
                 )}
               >
                 {analysis.chainCount > 0 ? (
                   <span className="inline-flex items-center gap-1">
-                    <ArrowLeftRight size={14} /> {analysis.chainCount} chain{analysis.chainCount === 1 ? "" : "s"}
+                    <ArrowLeftRight size={14} /> {analysis.chainCount} chain
+                    {analysis.chainCount === 1 ? "" : "s"}
                   </span>
                 ) : analysis.openCount === 0 ? (
                   <span className="inline-flex items-center gap-1">

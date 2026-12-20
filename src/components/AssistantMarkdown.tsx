@@ -85,11 +85,7 @@ export function AssistantMarkdown({ content }: { content: string }) {
     }
 
     // Markdown table
-    if (
-      line.includes("|") &&
-      i + 1 < lines.length &&
-      isTableSeparator(lines[i + 1])
-    ) {
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
       const headers = parseTableRow(lines[i]);
       i += 2;
       const rows: string[][] = [];
@@ -107,8 +103,7 @@ export function AssistantMarkdown({ content }: { content: string }) {
             <thead>
               <tr className="border-b border-border bg-[var(--surface-tint)]">
                 {headers.map((h, ci) => {
-                  const right =
-                    rows.length > 0 && rows.every((r) => isNumericCell(r[ci] ?? ""));
+                  const right = rows.length > 0 && rows.every((r) => isNumericCell(r[ci] ?? ""));
                   return (
                     <th
                       key={ci}
@@ -157,7 +152,10 @@ export function AssistantMarkdown({ content }: { content: string }) {
     if (headingMatch || boldTitleMatch) {
       const titleText = headingMatch ? headingMatch[2] : boldTitleMatch!;
       blocks.push(
-        <p key={`h-${i}`} className="pt-1.5 font-display text-xs font-semibold text-foreground tracking-tight">
+        <p
+          key={`h-${i}`}
+          className="pt-1.5 font-display text-xs font-semibold text-foreground tracking-tight"
+        >
           {renderInline(titleText, `hd-${i}`)}
         </p>,
       );
@@ -175,7 +173,10 @@ export function AssistantMarkdown({ content }: { content: string }) {
       blocks.push(
         <ul key={`ul-${i}`} className="space-y-1 pl-0.5">
           {items.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2 text-xs leading-relaxed text-foreground/90">
+            <li
+              key={idx}
+              className="flex items-start gap-2 text-xs leading-relaxed text-foreground/90"
+            >
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
               <span className="min-w-0 flex-1">{renderInline(item, `li-${i}-${idx}`)}</span>
             </li>
@@ -195,7 +196,10 @@ export function AssistantMarkdown({ content }: { content: string }) {
       blocks.push(
         <ol key={`ol-${i}`} className="space-y-1 pl-0.5">
           {items.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2 text-xs leading-relaxed text-foreground/90">
+            <li
+              key={idx}
+              className="flex items-start gap-2 text-xs leading-relaxed text-foreground/90"
+            >
               <span className="shrink-0 font-semibold text-primary tabular-nums">{idx + 1}.</span>
               <span className="min-w-0 flex-1">{renderInline(item, `oli-${i}-${idx}`)}</span>
             </li>

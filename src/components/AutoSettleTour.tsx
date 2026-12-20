@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowRightLeft, Sparkles, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import {
+  getAutoSettleTourStorageKey,
+  hasSeenAutoSettleTour,
+  markAutoSettleTourSeen,
+} from "@/lib/auto-settle-tour";
 
 interface TourStep {
   id: string;
@@ -18,28 +23,6 @@ interface TargetRect {
   height: number;
 }
 
-export function getAutoSettleTourStorageKey(userId: string) {
-  return `splity_auto_settle_tour_v1_${userId}`;
-}
-
-export function hasSeenAutoSettleTour(userId: string): boolean {
-  if (typeof window === "undefined" || !userId) return true;
-  try {
-    return window.localStorage.getItem(getAutoSettleTourStorageKey(userId)) === "true";
-  } catch {
-    return true;
-  }
-}
-
-export function markAutoSettleTourSeen(userId: string): void {
-  if (typeof window === "undefined" || !userId) return;
-  try {
-    window.localStorage.setItem(getAutoSettleTourStorageKey(userId), "true");
-  } catch {
-    // Ignore storage quota / privacy mode errors
-  }
-}
-
 /**
  * Compact visual explanation of Ram -> Shyam -> Prem ₹20 transfer.
  * Reused in both the one-time tour and the TransferDebtDialog "?" help popover.
@@ -52,19 +35,21 @@ export function AutoSettleExampleCard({ className }: { className?: string }) {
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-destructive">You → Ram (₹20)</span>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        <span className="min-w-0 break-words font-semibold text-destructive">You → Ram (₹20)</span>
         <span className="text-muted-foreground">and</span>
-        <span className="font-semibold text-primary">Prem → You (₹20)</span>
+        <span className="min-w-0 break-words text-right font-semibold text-primary">
+          Prem → You (₹20)
+        </span>
       </div>
       <div className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-card border border-primary/25 shadow-2xs">
-        <span className="font-bold text-foreground">Prem</span>
+        <span className="min-w-0 break-words text-right font-bold text-foreground">Prem</span>
         <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
         <span className="px-2 py-0.5 rounded-full bg-primary text-primary-foreground font-bold text-[10px]">
           ₹20
         </span>
         <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
-        <span className="font-bold text-foreground">Ram</span>
+        <span className="min-w-0 break-words font-bold text-foreground">Ram</span>
       </div>
       <p className="text-[10px] text-muted-foreground text-center">
         Your balance becomes <span className="font-bold text-primary">₹0.00</span> instantly.
@@ -126,8 +111,7 @@ export function AutoSettleTour({
         id: "member-settle",
         targetSelector: '[data-tour="group-settle-up"]',
         title: "New: Transfer Your Debt",
-        description:
-          "Open 'Settle Up' or Balance Summary to view who you owe and who owes you.",
+        description: "Open 'Settle Up' or Balance Summary to view who you owe and who owes you.",
       },
       {
         id: "member-example",
@@ -271,7 +255,8 @@ export function AutoSettleTour({
     const gap = 14;
     const estimatedHeight = currentStep.showExample ? 280 : 190;
     const spaceBelow = vh - (targetRect.top + targetRect.height);
-    const placeBelow = spaceBelow >= estimatedHeight + gap || targetRect.top < estimatedHeight + gap;
+    const placeBelow =
+      spaceBelow >= estimatedHeight + gap || targetRect.top < estimatedHeight + gap;
 
     const rawTop = placeBelow
       ? targetRect.top + targetRect.height + gap

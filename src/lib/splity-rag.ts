@@ -4,13 +4,7 @@
 import type { GroqAssistantContext } from "./groq-tools";
 
 export type RagDocType =
-  | "summary"
-  | "profile"
-  | "group"
-  | "expense"
-  | "balance"
-  | "notification"
-  | "friend";
+  "summary" | "profile" | "group" | "expense" | "balance" | "notification" | "friend";
 
 export type RagDocument = {
   id: string;
@@ -25,27 +19,183 @@ export type RagDocument = {
 export type RetrievedRagDoc = RagDocument & { score: number };
 
 const STOP_WORDS = new Set([
-  "a", "an", "and", "are", "as", "at", "be", "by", "can", "did", "do", "does",
-  "for", "from", "get", "give", "had", "has", "have", "how", "i", "in", "is",
-  "it", "me", "my", "of", "on", "or", "our", "show", "tell", "that", "the",
-  "their", "them", "there", "this", "to", "us", "was", "what", "when", "where",
-  "which", "who", "will", "with", "you", "your", "please", "about", "all",
+  "a",
+  "an",
+  "and",
+  "are",
+  "as",
+  "at",
+  "be",
+  "by",
+  "can",
+  "did",
+  "do",
+  "does",
+  "for",
+  "from",
+  "get",
+  "give",
+  "had",
+  "has",
+  "have",
+  "how",
+  "i",
+  "in",
+  "is",
+  "it",
+  "me",
+  "my",
+  "of",
+  "on",
+  "or",
+  "our",
+  "show",
+  "tell",
+  "that",
+  "the",
+  "their",
+  "them",
+  "there",
+  "this",
+  "to",
+  "us",
+  "was",
+  "what",
+  "when",
+  "where",
+  "which",
+  "who",
+  "will",
+  "with",
+  "you",
+  "your",
+  "please",
+  "about",
+  "all",
 ]);
 
 const SYNONYM_GROUPS: string[][] = [
-  ["cab", "taxi", "uber", "ola", "auto", "rapido", "ride", "transport", "travel", "flight", "train", "bus", "metro", "fuel", "petrol"],
-  ["food", "dinner", "lunch", "breakfast", "meal", "pizza", "burger", "coffee", "chai", "tea", "snack", "swiggy", "zomato", "restaurant", "cafe"],
-  ["bill", "electricity", "power", "wifi", "internet", "broadband", "water", "gas", "rent", "maintenance", "utility", "utilities", "recharge"],
-  ["shop", "shopping", "grocery", "groceries", "blinkit", "zepto", "amazon", "market", "dmart", "clothes"],
-  ["movie", "cinema", "netflix", "party", "drink", "beer", "game", "entertainment", "event", "concert"],
-  ["owe", "owed", "debt", "balance", "balances", "pending", "settle", "settlement", "pay", "payment", "transfer", "chain", "remind", "reminder"],
+  [
+    "cab",
+    "taxi",
+    "uber",
+    "ola",
+    "auto",
+    "rapido",
+    "ride",
+    "transport",
+    "travel",
+    "flight",
+    "train",
+    "bus",
+    "metro",
+    "fuel",
+    "petrol",
+  ],
+  [
+    "food",
+    "dinner",
+    "lunch",
+    "breakfast",
+    "meal",
+    "pizza",
+    "burger",
+    "coffee",
+    "chai",
+    "tea",
+    "snack",
+    "swiggy",
+    "zomato",
+    "restaurant",
+    "cafe",
+  ],
+  [
+    "bill",
+    "electricity",
+    "power",
+    "wifi",
+    "internet",
+    "broadband",
+    "water",
+    "gas",
+    "rent",
+    "maintenance",
+    "utility",
+    "utilities",
+    "recharge",
+  ],
+  [
+    "shop",
+    "shopping",
+    "grocery",
+    "groceries",
+    "blinkit",
+    "zepto",
+    "amazon",
+    "market",
+    "dmart",
+    "clothes",
+  ],
+  [
+    "movie",
+    "cinema",
+    "netflix",
+    "party",
+    "drink",
+    "beer",
+    "game",
+    "entertainment",
+    "event",
+    "concert",
+  ],
+  [
+    "owe",
+    "owed",
+    "debt",
+    "balance",
+    "balances",
+    "pending",
+    "settle",
+    "settlement",
+    "pay",
+    "payment",
+    "transfer",
+    "chain",
+    "remind",
+    "reminder",
+  ],
   ["paid", "payer", "spend", "spent", "spending", "cost", "expense", "expenses", "transaction"],
   ["split", "share", "each", "member", "members", "equal"],
   ["invite", "request", "notification", "notifications", "alert", "alerts", "activity", "unread"],
   ["friend", "friends", "buddy", "contact", "contacts"],
   ["upi", "profile", "account", "email", "username", "name"],
-  ["date", "time", "when", "day", "week", "month", "today", "yesterday", "recent", "latest", "last"],
-  ["compare", "highest", "biggest", "largest", "most", "top", "average", "avg", "total", "summary", "stats", "analytics"],
+  [
+    "date",
+    "time",
+    "when",
+    "day",
+    "week",
+    "month",
+    "today",
+    "yesterday",
+    "recent",
+    "latest",
+    "last",
+  ],
+  [
+    "compare",
+    "highest",
+    "biggest",
+    "largest",
+    "most",
+    "top",
+    "average",
+    "avg",
+    "total",
+    "summary",
+    "stats",
+    "analytics",
+  ],
 ];
 
 const SYNONYM_MAP = new Map<string, string[]>();
@@ -79,17 +229,31 @@ function formatDateTime(iso?: string): string {
 
 function inferCategoryLocal(description: string): string {
   const d = description.toLowerCase();
-  if (/food|pizza|burger|dinner|lunch|breakfast|cafe|restaurant|snack|coffee|tea|chai|swiggy|zomato|biryani/.test(d)) return "food";
-  if (/bill|wifi|electricity|power|water|recharge|utility|gas|rent|maintenance|internet|broadband/.test(d)) return "utilities";
-  if (/shopping|grocery|groceries|market|store|clothes|amazon|blinkit|zepto|milk|dmart/.test(d)) return "shopping";
-  if (/cab|uber|ola|auto|taxi|metro|train|flight|fuel|petrol|diesel|travel|bus|rapido/.test(d)) return "transport";
-  if (/movie|cinema|theatre|show|netflix|game|party|pub|club|beer|drink|event|concert/.test(d)) return "entertainment";
+  if (
+    /food|pizza|burger|dinner|lunch|breakfast|cafe|restaurant|snack|coffee|tea|chai|swiggy|zomato|biryani/.test(
+      d,
+    )
+  )
+    return "food";
+  if (
+    /bill|wifi|electricity|power|water|recharge|utility|gas|rent|maintenance|internet|broadband/.test(
+      d,
+    )
+  )
+    return "utilities";
+  if (/shopping|grocery|groceries|market|store|clothes|amazon|blinkit|zepto|milk|dmart/.test(d))
+    return "shopping";
+  if (/cab|uber|ola|auto|taxi|metro|train|flight|fuel|petrol|diesel|travel|bus|rapido/.test(d))
+    return "transport";
+  if (/movie|cinema|theatre|show|netflix|game|party|pub|club|beer|drink|event|concert/.test(d))
+    return "entertainment";
   return "other";
 }
 
 function normalizeToken(word: string): string {
   if (word.length >= 5 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
-  if (word.length >= 5 && word.endsWith("es") && /(ch|sh|ss|x|z)es$/.test(word)) return word.slice(0, -2);
+  if (word.length >= 5 && word.endsWith("es") && /(ch|sh|ss|x|z)es$/.test(word))
+    return word.slice(0, -2);
   if (word.length >= 4 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
   return word;
 }
@@ -224,7 +388,10 @@ export function buildRagIndex(context: GroqAssistantContext): RagDocument[] {
     const splitText =
       e.splits && e.splits.length > 0
         ? ` Split: ${e.splits
-            .map((s) => `${s.name} ${formatInr(s.amount)}${s.note?.trim() ? ` (${s.note.trim()})` : ""}`)
+            .map(
+              (s) =>
+                `${s.name} ${formatInr(s.amount)}${s.note?.trim() ? ` (${s.note.trim()})` : ""}`,
+            )
             .join(", ")}.`
         : "";
     docs.push({
@@ -300,13 +467,17 @@ export function retrieveRagDocuments(
   const expanded = expandTokens(rawTokens);
 
   // Intent hints boost relevant document classes
-  const wantsWhen = /\b(when|date|time|day|today|yesterday|week|month|latest|recent|last)\b/.test(qLower);
-  const wantsBalance = /\b(owe|owed|debt|settle|settlement|balance|remind|transfer|chain|auto)\b/.test(qLower);
+  const wantsWhen = /\b(when|date|time|day|today|yesterday|week|month|latest|recent|last)\b/.test(
+    qLower,
+  );
+  const wantsBalance =
+    /\b(owe|owed|debt|settle|settlement|balance|remind|transfer|chain|auto)\b/.test(qLower);
   const wantsGroup = /\b(group|groups|compare|vs|versus|auto settle)\b/.test(qLower);
   const wantsNotif = /\b(pending|invite|request|notification|alert|unread|activity)\b/.test(qLower);
   const wantsFriend = /\b(friend|friends)\b/.test(qLower);
   const wantsProfile = /\b(upi|profile|email|username|my name|account)\b/.test(qLower);
-  const wantsSummary = /\b(total|summary|overview|average|avg|biggest|largest|most|top|how much)\b/.test(qLower);
+  const wantsSummary =
+    /\b(total|summary|overview|average|avg|biggest|largest|most|top|how much)\b/.test(qLower);
 
   const scored: RetrievedRagDoc[] = pool.map((doc) => {
     const hay = `${doc.title} ${doc.text} ${doc.keywords}`.toLowerCase();
@@ -357,7 +528,5 @@ export function retrieveRagDocuments(
 
 export function formatRagContextBlock(docs: RetrievedRagDoc[]): string {
   if (docs.length === 0) return "No matching records found in SplityPay.";
-  return docs
-    .map((d, idx) => `[${idx + 1}] (${d.type.toUpperCase()}) ${d.text}`)
-    .join("\n");
+  return docs.map((d, idx) => `[${idx + 1}] (${d.type.toUpperCase()}) ${d.text}`).join("\n");
 }

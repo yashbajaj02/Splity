@@ -10,8 +10,12 @@ export function MotionReveal({ children, className }: { children: ReactNode; cla
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || reduced || document.documentElement.classList.contains("reduce-motion") ||
-        !("IntersectionObserver" in window)) {
+    if (
+      !element ||
+      reduced ||
+      document.documentElement.classList.contains("reduce-motion") ||
+      !("IntersectionObserver" in window)
+    ) {
       setPhase("visible");
       return;
     }
@@ -21,15 +25,22 @@ export function MotionReveal({ children, className }: { children: ReactNode; cla
       return;
     }
     setPhase("pending");
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        setPhase("visible");
-        observer.disconnect();
-      }
-    }, { rootMargin: "0px 0px -24px 0px", threshold: 0 });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setPhase("visible");
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -24px 0px", threshold: 0 },
+    );
     observer.observe(element);
     return () => observer.disconnect();
   }, [reduced]);
 
-  return <div ref={ref} data-reveal={phase} className={cn("motion-reveal", className)}>{children}</div>;
+  return (
+    <div ref={ref} data-reveal={phase} className={cn("motion-reveal", className)}>
+      {children}
+    </div>
+  );
 }

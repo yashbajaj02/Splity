@@ -1,11 +1,6 @@
 import { format } from "date-fns";
 import { X, Clock, User, Calendar, Receipt, Building2, ChevronRight } from "lucide-react";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerClose,
-} from "@/components/ui/drawer";
+import { Drawer, DrawerContent, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
 import { parseExpenseDescription } from "@/lib/api";
 import type { Expense, ExpenseSplit } from "@/lib/app-types";
 import { CategoryIcon, getExpenseCategory, CATEGORY_CONFIG } from "@/components/CategoryIcon";
@@ -51,7 +46,7 @@ export function ExpenseDetailsSheet({
       }
 
       const memberIds = Array.from(
-        new Set([expense.paid_by, expense.created_by, ...splits.map((s) => s.user_id)])
+        new Set([expense.paid_by, expense.created_by, ...splits.map((s) => s.user_id)]),
       );
 
       const profiles = await getProfilesByIds(memberIds);
@@ -130,10 +125,12 @@ export function ExpenseDetailsSheet({
             <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
               Total Amount
             </span>
-            <span className={cn(
-              "font-display text-4xl font-bold tracking-tight",
-              userPaid ? "text-primary" : "text-foreground"
-            )}>
+            <span
+              className={cn(
+                "font-display text-4xl font-bold tracking-tight",
+                userPaid ? "text-primary" : "text-foreground",
+              )}
+            >
               ₹{Number(expense.amount).toFixed(2)}
             </span>
           </div>
@@ -152,15 +149,13 @@ export function ExpenseDetailsSheet({
                 <span className="text-sm font-bold text-foreground">{paidByName}</span>
               </div>
             </div>
-            
+
             <div className="h-px w-full bg-secondary" />
 
             {/* Your Share */}
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">Your share</span>
-              <span className="text-sm font-bold text-primary">
-                ₹{yourShare.toFixed(2)}
-              </span>
+              <span className="text-sm font-bold text-primary">₹{yourShare.toFixed(2)}</span>
             </div>
 
             <div className="h-px w-full bg-secondary" />
@@ -208,10 +203,12 @@ export function ExpenseDetailsSheet({
                       <div className="w-5 h-5 rounded-full bg-secondary text-muted-foreground font-bold text-[8px] flex items-center justify-center shrink-0">
                         {getInitials(name)}
                       </div>
-                      <span className={cn(
-                        "text-sm",
-                        isMe ? "font-bold text-foreground" : "font-medium text-muted-foreground"
-                      )}>
+                      <span
+                        className={cn(
+                          "text-sm",
+                          isMe ? "font-bold text-foreground" : "font-medium text-muted-foreground",
+                        )}
+                      >
                         {name}
                       </span>
                     </div>

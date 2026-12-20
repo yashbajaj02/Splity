@@ -3,7 +3,7 @@ import { useEffect, useState, lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Users, Bell, HandCoins, User, Search, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/auth-context";
 import { useSupabaseRealtime } from "@/hooks/use-supabase-realtime";
 import { useNetworkStatus } from "@/hooks/use-network-status";
 import { applyMotionModeToDom, readMotionMode } from "@/hooks/use-ambient-preference";
@@ -27,10 +27,10 @@ import { DashboardSearchContext } from "@/components/DashboardSearch";
 import { isDemoMode } from "@/lib/supabase";
 
 const Onboarding = lazy(() =>
-  import("@/components/Onboarding").then((m) => ({ default: m.Onboarding }))
+  import("@/components/Onboarding").then((m) => ({ default: m.Onboarding })),
 );
 const GroqAssistantDialog = lazy(() =>
-  import("@/components/GroqAssistantDialog").then((m) => ({ default: m.GroqAssistantDialog }))
+  import("@/components/GroqAssistantDialog").then((m) => ({ default: m.GroqAssistantDialog })),
 );
 
 export const Route = createFileRoute("/app")({
@@ -89,7 +89,10 @@ function AppLayout() {
     enabled: !!userId && !isPasswordRecovery,
   });
 
-  const settleQuery = useSettleBalances(userId && !isPasswordRecovery ? userId : "", groupsQuery.data);
+  const settleQuery = useSettleBalances(
+    userId && !isPasswordRecovery ? userId : "",
+    groupsQuery.data,
+  );
 
   // Global realtime synchronization
   useSupabaseRealtime(userId && !isPasswordRecovery ? userId : undefined);
@@ -97,15 +100,22 @@ function AppLayout() {
   // Block render only when we have no profile data at all (genuine cold start).
   // When placeholderData is served from IDB, isPlaceholderData=true and
   // isLoading=false, so we fall through immediately to the app shell.
-  if (loading || isPasswordRecovery || !session || (profileQuery.isLoading && !profileQuery.isPlaceholderData)) {
+  if (
+    loading ||
+    isPasswordRecovery ||
+    !session ||
+    (profileQuery.isLoading && !profileQuery.isPlaceholderData)
+  ) {
     return (
       <div className="min-h-[100dvh] bg-background flex">
-        <aside className="hidden md:flex w-16 lg:w-56 shrink-0 flex-col gap-4 border-r border-border bg-card p-3 pt-6">
+        <aside className="hidden lg:flex w-56 shrink-0 flex-col gap-4 border-r border-border bg-card p-3 pt-6">
           <Skeleton className="h-10 w-10 rounded-xl" />
-          {[0, 1, 2, 3].map(n => <Skeleton key={n} className="h-10 w-full rounded-xl" />)}
+          {[0, 1, 2, 3].map((n) => (
+            <Skeleton key={n} className="h-10 w-full rounded-xl" />
+          ))}
         </aside>
         <div className="min-w-0 flex-1">
-          <div className="hidden md:flex h-16 items-center border-b border-border px-6">
+          <div className="hidden lg:flex h-16 items-center border-b border-border px-6">
             <Skeleton className="h-4 w-32" />
           </div>
           <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-8 space-y-6">
@@ -116,7 +126,7 @@ function AppLayout() {
             </div>
           </main>
         </div>
-        <div className="md:hidden fixed inset-x-0 bottom-0 h-16 border-t border-border bg-card" />
+        <div className="lg:hidden fixed inset-x-0 bottom-0 h-16 border-t border-border bg-card" />
       </div>
     );
   }
@@ -167,10 +177,16 @@ function AppLayout() {
   return (
     <DashboardSearchContext.Provider value={{ search, setSearch }}>
       <div className="min-h-[100dvh] w-full text-foreground">
-        {isDemoMode && <div className="border-b border-warning/20 bg-warning/10 px-4 py-1 text-center text-[11px] font-medium text-warning">Local demo · Sample data</div>}
-        {!isOnline && <div className="sticky top-0 z-50 bg-secondary px-4 py-2 text-center text-xs text-foreground">
-          Offline · Changes will sync {pendingSyncCount > 0 && `· ${pendingSyncCount} queued`}
-        </div>}
+        {isDemoMode && (
+          <div className="border-b border-warning/20 bg-warning/10 px-4 py-1 text-center text-[11px] font-medium text-warning">
+            Local demo · Sample data
+          </div>
+        )}
+        {!isOnline && (
+          <div className="sticky top-0 z-50 bg-secondary px-4 py-2 text-center text-xs text-foreground">
+            Offline · Changes will sync {pendingSyncCount > 0 && `· ${pendingSyncCount} queued`}
+          </div>
+        )}
         <div className="workspace-outer">
           <div className="workspace-frame">
             <DesktopSidebar
@@ -183,17 +199,29 @@ function AppLayout() {
               onOpenAssistant={() => setAssistantOpen(true)}
             />
             <div className="min-w-0 flex-1">
-              <WorkspaceHeader pathname={pathname} pendingCount={pendingCount}
-                displayName={profile?.full_name || profile?.username || "Profile"} avatarUrl={profile?.avatar_url || defaultLogo(userId ?? "")}
-                search={search} setSearch={setSearch} onOpenAssistant={() => setAssistantOpen(true)} />
-              <main key={pathname} className="workspace-main ui-route-fade"><Outlet /></main>
+              <WorkspaceHeader
+                pathname={pathname}
+                pendingCount={pendingCount}
+                displayName={profile?.full_name || profile?.username || "Profile"}
+                avatarUrl={profile?.avatar_url || defaultLogo(userId ?? "")}
+                search={search}
+                setSearch={setSearch}
+                onOpenAssistant={() => setAssistantOpen(true)}
+              />
+              <main key={pathname} className="workspace-main ui-route-fade">
+                <Outlet />
+              </main>
             </div>
           </div>
         </div>
         <BottomNav pendingCount={pendingCount} />
         {assistantOpen && userId && (
           <Suspense fallback={null}>
-            <GroqAssistantDialog open={assistantOpen} onOpenChange={setAssistantOpen} userId={userId} />
+            <GroqAssistantDialog
+              open={assistantOpen}
+              onOpenChange={setAssistantOpen}
+              userId={userId}
+            />
           </Suspense>
         )}
       </div>
@@ -201,7 +229,11 @@ function AppLayout() {
   );
 }
 
-const NAV_ITEMS: { to: "/app" | "/app/activity" | "/app/settle" | "/app/profile"; label: string; icon: LucideIcon }[] = [
+const NAV_ITEMS: {
+  to: "/app" | "/app/activity" | "/app/settle" | "/app/profile";
+  label: string;
+  icon: LucideIcon;
+}[] = [
   { to: "/app", label: "Groups", icon: Users },
   { to: "/app/activity", label: "Activity", icon: Bell },
   { to: "/app/settle", label: "Settle Up", icon: HandCoins },
@@ -214,24 +246,58 @@ function isNavActive(pathname: string, to: string) {
     : pathname.startsWith(to);
 }
 
-function WorkspaceHeader({ pathname, pendingCount, displayName, avatarUrl, search, setSearch, onOpenAssistant }: {
-  pathname: string; pendingCount: number; displayName: string; avatarUrl: string | null;
-  search: string; setSearch: (value: string) => void; onOpenAssistant: () => void;
+function WorkspaceHeader({
+  pathname,
+  pendingCount,
+  displayName,
+  avatarUrl,
+  search,
+  setSearch,
+  onOpenAssistant,
+}: {
+  pathname: string;
+  pendingCount: number;
+  displayName: string;
+  avatarUrl: string | null;
+  search: string;
+  setSearch: (value: string) => void;
+  onOpenAssistant: () => void;
 }) {
   const dashboard = pathname === "/app" || pathname === "/app/";
-  const current = pathname.startsWith("/app/group") ? "Group detail" :
-    NAV_ITEMS.find(item => isNavActive(pathname, item.to))?.label ?? "Groups";
+  const current = pathname.startsWith("/app/group")
+    ? "Group detail"
+    : (NAV_ITEMS.find((item) => isNavActive(pathname, item.to))?.label ?? "Groups");
   return (
     <header className="workspace-toolbar">
-      <Link to="/app" className="flex shrink-0 items-center gap-2 font-display text-lg font-semibold md:hidden">
-        <AppLogo className="h-9 w-9" /><span className="hidden sm:inline">SplityPay</span>
+      <Link
+        to="/app"
+        className="flex shrink-0 items-center gap-2 font-display text-lg font-semibold lg:hidden"
+      >
+        <AppLogo className="h-9 w-9" />
+        <span className="hidden sm:inline">SplityPay</span>
       </Link>
-      <div className="hidden min-w-0 flex-1 md:flex">
-        {dashboard ? <label htmlFor="desktop-group-search" className="glass-pill flex w-full max-w-sm items-center gap-2 px-4">
-          <Search size={17} className="shrink-0 text-muted-foreground" />
-          <input id="desktop-group-search" name="group-search" aria-label="Search groups" placeholder="Search groups" value={search}
-            onChange={e => setSearch(e.target.value)} className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-        </label> : <p className="text-sm text-muted-foreground">Workspace / <span className="text-foreground">{current}</span></p>}
+      <div className="hidden min-w-0 flex-1 lg:flex">
+        {dashboard ? (
+          <label
+            htmlFor="desktop-group-search"
+            className="glass-pill flex w-full max-w-sm items-center gap-2 px-4"
+          >
+            <Search size={17} className="shrink-0 text-muted-foreground" />
+            <input
+              id="desktop-group-search"
+              name="group-search"
+              aria-label="Search groups"
+              placeholder="Search groups"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Workspace / <span className="text-foreground">{current}</span>
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <ThemeTogglePill />
@@ -244,13 +310,33 @@ function WorkspaceHeader({ pathname, pendingCount, displayName, avatarUrl, searc
           <Sparkles size={15} className="text-primary" />
           <span className="hidden sm:inline">Ask AI</span>
         </button>
-        <Link to="/app/activity" aria-label={`Activity, ${pendingCount} pending`} className="glass-pill relative flex h-10 w-10 items-center justify-center">
-          <Bell size={19} />{pendingCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-warning px-1.5 text-[10px] font-bold text-warning-foreground tabular-nums">{pendingCount > 9 ? "9+" : pendingCount}</span>}
+        <Link
+          to="/app/activity"
+          aria-label={`Activity, ${pendingCount} pending`}
+          className="glass-pill relative flex h-10 w-10 items-center justify-center"
+        >
+          <Bell size={19} />
+          {pendingCount > 0 && (
+            <span className="absolute -right-1 -top-1 rounded-full bg-warning px-1.5 text-[10px] font-bold text-warning-foreground tabular-nums">
+              {pendingCount > 9 ? "9+" : pendingCount}
+            </span>
+          )}
         </Link>
-        <Link to="/app/profile" aria-label="Open profile" className="glass-pill flex items-center gap-2 p-1 sm:pr-3">
-          {avatarUrl ? <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> :
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary">{displayName.slice(0,1).toUpperCase()}</span>}
-          <span className="hidden max-w-32 truncate text-sm font-semibold sm:block">{displayName}</span>
+        <Link
+          to="/app/profile"
+          aria-label="Open profile"
+          className="glass-pill flex items-center gap-2 p-1 sm:pr-3"
+        >
+          {avatarUrl ? (
+            <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+          ) : (
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary">
+              {displayName.slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          <span className="hidden max-w-32 truncate text-sm font-semibold sm:block">
+            {displayName}
+          </span>
         </Link>
       </div>
     </header>
@@ -275,32 +361,44 @@ function DesktopSidebar({
   onOpenAssistant: () => void;
 }) {
   const activeTo = NAV_ITEMS.find((item) => isNavActive(pathname, item.to))?.to ?? "/app";
-  const exactCurrency = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-
   return (
     <aside className="workspace-sidebar">
       <Link to="/app" aria-label="SplityPay home" className="workspace-brand">
         <AppLogo className="h-10 w-10 shrink-0" />
-        <span className="hidden min-w-0 lg:block"><span className="block font-display text-lg font-semibold">SplityPay</span>
-          <span className="block text-xs text-muted-foreground">Shared expenses</span></span>
+        <span className="hidden min-w-0 lg:block">
+          <span className="block font-display text-lg font-semibold">SplityPay</span>
+          <span className="block text-xs text-muted-foreground">Shared expenses</span>
+        </span>
       </Link>
 
-      <p className="mb-2.5 mt-7 hidden px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground lg:block">Workspace</p>
+      <p className="mb-2.5 mt-7 hidden px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground lg:block">
+        Workspace
+      </p>
       <nav className="relative isolate space-y-1" aria-label="Main navigation">
-        <ElasticPill activeKey={activeTo} className="bg-primary shadow-[0_0_24px_color-mix(in_srgb,var(--primary)_32%,transparent)]" radius={9999} />
+        <ElasticPill
+          activeKey={activeTo}
+          className="bg-primary shadow-[0_0_24px_color-mix(in_srgb,var(--primary)_32%,transparent)]"
+          radius={9999}
+        />
         {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
           const active = isNavActive(pathname, to);
-          return <Link key={to} to={to} title={label} aria-label={label} aria-current={active ? "page" : undefined}
-            data-pill-active={active ? "true" : undefined}
-            className={cn("relative mx-auto flex h-11 w-11 items-center justify-center gap-3 rounded-full text-sm font-semibold transition-colors duration-200 lg:mx-0 lg:h-auto lg:w-full lg:justify-start lg:px-3.5 lg:py-2.5",
-              active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-            <Icon size={19} className="shrink-0" /><span className="hidden lg:block">{label}</span>
-          </Link>;
+          return (
+            <Link
+              key={to}
+              to={to}
+              title={label}
+              aria-label={label}
+              aria-current={active ? "page" : undefined}
+              data-pill-active={active ? "true" : undefined}
+              className={cn(
+                "relative mx-auto flex h-11 w-11 items-center justify-center gap-3 rounded-full text-sm font-semibold transition-colors duration-200 lg:mx-0 lg:h-auto lg:w-full lg:justify-start lg:px-3.5 lg:py-2.5",
+                active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon size={19} className="shrink-0" />
+              <span className="hidden lg:block">{label}</span>
+            </Link>
+          );
         })}
       </nav>
 
@@ -332,7 +430,10 @@ function DesktopSidebar({
                   )}
                 >
                   <Avatar className="h-7 w-7 shrink-0 rounded-xl">
-                    <AvatarImage src={getOptimizedCloudinaryUrl(g.avatar_url) || defaultGroupAvatar(g.id)} alt="" />
+                    <AvatarImage
+                      src={getOptimizedCloudinaryUrl(g.avatar_url) || defaultGroupAvatar(g.id)}
+                      alt=""
+                    />
                     <AvatarFallback className="rounded-xl bg-primary/15 text-[10px] font-bold text-primary">
                       {g.name.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
@@ -367,7 +468,11 @@ function DesktopSidebar({
           <span className="min-w-0 flex-1 truncate">Ask Groq AI</span>
         </button>
 
-        <Link to="/app/settle" className="workspace-activity-link !mt-0 flex-col !items-stretch gap-2" aria-label={`Net balance and ${pendingCount} pending activity items`}>
+        <Link
+          to="/app/settle"
+          className="workspace-activity-link !mt-0 flex-col !items-stretch gap-2"
+          aria-label={`Net balance and ${pendingCount} pending activity items`}
+        >
           <span className="hidden lg:block">
             <span className="flex items-center justify-between text-[11px] text-muted-foreground">
               <span>Net balance</span>
@@ -380,15 +485,23 @@ function DesktopSidebar({
             <span
               className={cn(
                 "mt-1 block font-display text-lg font-semibold tabular-nums",
-                !hasBalances ? "text-muted-foreground" : netBalance < -0.005 ? "text-warning" : "text-primary",
+                !hasBalances
+                  ? "text-muted-foreground"
+                  : netBalance < -0.005
+                    ? "text-warning"
+                    : "text-primary",
               )}
             >
               {!hasBalances
                 ? "—"
-                : `${netBalance < -0.005 ? "−" : netBalance > 0.005 ? "+" : ""}${exactCurrency.format(Math.abs(netBalance))}`}
+                : `${netBalance < -0.005 ? "−" : netBalance > 0.005 ? "+" : ""}${formatCurrency(Math.abs(netBalance))}`}
             </span>
             <span className="mt-0.5 flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>{pendingCount === 0 ? "No pending alerts" : `${pendingCount} unread alert${pendingCount === 1 ? "" : "s"}`}</span>
+              <span>
+                {pendingCount === 0
+                  ? "No pending alerts"
+                  : `${pendingCount} unread alert${pendingCount === 1 ? "" : "s"}`}
+              </span>
               <span>→</span>
             </span>
           </span>
@@ -400,22 +513,41 @@ function DesktopSidebar({
 }
 
 function BottomNav({ pendingCount }: { pendingCount: number }) {
-  const pathname = useRouterState({ select: s => s.location.pathname });
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const activeTo = NAV_ITEMS.find((item) => isNavActive(pathname, item.to))?.to ?? "/app";
   return (
-    <nav aria-label="Mobile navigation" className="glass-panel fixed inset-x-4 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 rounded-full p-1.5 md:hidden">
+    <nav
+      aria-label="Mobile navigation"
+      className="glass-panel fixed inset-x-4 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 rounded-full p-1.5 lg:hidden"
+    >
       <div className="relative isolate flex items-center justify-around">
-        <ElasticPill activeKey={activeTo} className="bg-primary shadow-[0_0_24px_color-mix(in_srgb,var(--primary)_32%,transparent)]" radius={9999} />
+        <ElasticPill
+          activeKey={activeTo}
+          className="bg-primary shadow-[0_0_24px_color-mix(in_srgb,var(--primary)_32%,transparent)]"
+          radius={9999}
+        />
         {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
           const active = isNavActive(pathname, to);
-          return <Link key={to} to={to} aria-current={active ? "page" : undefined}
-            data-pill-active={active ? "true" : undefined}
-            className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[10px] font-semibold transition-colors duration-200",
-              active ? "text-primary-foreground" : "text-muted-foreground")}>
-            <span className="relative"><Icon size={19} />
-              {to === "/app/activity" && pendingCount > 0 && <span className="absolute -right-2 -top-1 h-2 w-2 rounded-full bg-warning" />}
-            </span>{label}
-          </Link>;
+          return (
+            <Link
+              key={to}
+              to={to}
+              aria-current={active ? "page" : undefined}
+              data-pill-active={active ? "true" : undefined}
+              className={cn(
+                "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[10px] font-semibold transition-colors duration-200",
+                active ? "text-primary-foreground" : "text-muted-foreground",
+              )}
+            >
+              <span className="relative">
+                <Icon size={19} />
+                {to === "/app/activity" && pendingCount > 0 && (
+                  <span className="absolute -right-2 -top-1 h-2 w-2 rounded-full bg-warning" />
+                )}
+              </span>
+              {label}
+            </Link>
+          );
         })}
       </div>
     </nav>

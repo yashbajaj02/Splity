@@ -71,9 +71,21 @@ if (!SERVICE_KEY) {
 
 const TEST_PASSWORD = `DtTest_${Date.now()}_!aA`;
 const DUMMY_USERS = [
-  { email: "dummy_ram@test.local", username: `dummy_ram_${Date.now().toString(36)}`, full_name: "Ram" },
-  { email: "dummy_shyam@test.local", username: `dummy_shyam_${Date.now().toString(36)}`, full_name: "Shyam" },
-  { email: "dummy_prem@test.local", username: `dummy_prem_${Date.now().toString(36)}`, full_name: "Prem" },
+  {
+    email: "dummy_ram@test.local",
+    username: `dummy_ram_${Date.now().toString(36)}`,
+    full_name: "Ram",
+  },
+  {
+    email: "dummy_shyam@test.local",
+    username: `dummy_shyam_${Date.now().toString(36)}`,
+    full_name: "Shyam",
+  },
+  {
+    email: "dummy_prem@test.local",
+    username: `dummy_prem_${Date.now().toString(36)}`,
+    full_name: "Prem",
+  },
 ] as const;
 
 const GROUP_NAME = "Test Auto Settle Group";
@@ -100,7 +112,9 @@ function assert(cond: unknown, msg: string): asserts cond {
 async function createAndSignIn(spec: (typeof DUMMY_USERS)[number]) {
   // Ensure no stale dummy account with same email blocks creation
   const { data: listData } = await admin.auth.admin.listUsers({ perPage: 200 });
-  const existing = listData?.users?.find((u) => u.email?.toLowerCase() === spec.email.toLowerCase());
+  const existing = listData?.users?.find(
+    (u) => u.email?.toLowerCase() === spec.email.toLowerCase(),
+  );
   if (existing) {
     throw new Error(
       `Dummy email ${spec.email} already exists (id=${existing.id}). Aborting so we do not touch existing records.`,
@@ -113,7 +127,8 @@ async function createAndSignIn(spec: (typeof DUMMY_USERS)[number]) {
     email_confirm: true,
     user_metadata: { full_name: spec.full_name },
   });
-  if (createErr || !created.user) throw new Error(`Create ${spec.email} failed: ${createErr?.message}`);
+  if (createErr || !created.user)
+    throw new Error(`Create ${spec.email} failed: ${createErr?.message}`);
 
   const userId = created.user.id;
 
@@ -182,12 +197,20 @@ async function main() {
     createdUserIds.push(shyam.userId);
     const prem = await createAndSignIn(DUMMY_USERS[2]);
     createdUserIds.push(prem.userId);
-    logStep("Setup: Create 3 dummy users", "PASS", `ram=${ram.userId}, shyam=${shyam.userId}, prem=${prem.userId}`);
+    logStep(
+      "Setup: Create 3 dummy users",
+      "PASS",
+      `ram=${ram.userId}, shyam=${shyam.userId}, prem=${prem.userId}`,
+    );
 
     // Create dummy group as Ram
     const { data: group, error: gErr } = await ram.sb
       .from("groups")
-      .insert({ name: GROUP_NAME, description: "Temporary isolated test group", created_by: ram.userId })
+      .insert({
+        name: GROUP_NAME,
+        description: "Temporary isolated test group",
+        created_by: ram.userId,
+      })
       .select("*")
       .single();
     if (gErr || !group) throw new Error(`Create group failed: ${gErr?.message}`);
@@ -196,14 +219,29 @@ async function main() {
     // Add Ram (admin), Shyam (member), Prem (member) as accepted
     const { error: mErr } = await ram.sb.from("group_members").insert([
       { group_id: createdGroupId, user_id: ram.userId, status: "accepted", role: "admin" },
-      { group_id: createdGroupId, user_id: shyam.userId, status: "accepted", role: "member", invited_by: ram.userId },
-      { group_id: createdGroupId, user_id: prem.userId, status: "accepted", role: "member", invited_by: ram.userId },
+      {
+        group_id: createdGroupId,
+        user_id: shyam.userId,
+        status: "accepted",
+        role: "member",
+        invited_by: ram.userId,
+      },
+      {
+        group_id: createdGroupId,
+        user_id: prem.userId,
+        status: "accepted",
+        role: "member",
+        invited_by: ram.userId,
+      },
     ]);
     if (mErr) throw new Error(`Add group members failed: ${mErr.message}`);
     logStep("Setup: Create group & add accepted members", "PASS", `groupId=${createdGroupId}`);
 
     // Step 1: Admin Toggle Check
-    assert(group.allow_debt_transfer === false, `Expected default allow_debt_transfer=false, got ${group.allow_debt_transfer}`);
+    assert(
+      group.allow_debt_transfer === false,
+      `Expected default allow_debt_transfer=false, got ${group.allow_debt_transfer}`,
+    );
 
     // Verify RLS blocks Shyam from inserting a transfer while allow_debt_transfer=false
     const { error: blockedErr } = await shyam.sb.from("debt_transfers").insert({
@@ -223,7 +261,10 @@ async function main() {
       .select("allow_debt_transfer")
       .eq("id", createdGroupId)
       .single();
-    assert(afterNonAdmin?.allow_debt_transfer === false, "Non-admin must not be able to enable allow_debt_transfer");
+    assert(
+      afterNonAdmin?.allow_debt_transfer === false,
+      "Non-admin must not be able to enable allow_debt_transfer",
+    );
 
     // Toggle to true as Ram (group admin)
     const { data: toggled, error: togErr } = await ram.sb
@@ -233,7 +274,10 @@ async function main() {
       .select("allow_debt_transfer")
       .single();
     if (togErr) throw new Error(`Admin toggle failed: ${togErr.message}`);
-    assert(toggled?.allow_debt_transfer === true, "Expected allow_debt_transfer=true after admin toggle");
+    assert(
+      toggled?.allow_debt_transfer === true,
+      "Expected allow_debt_transfer=true after admin toggle",
+    );
     logStep(
       "Step 1: Admin Toggle & RLS guard",
       "PASS",
@@ -277,9 +321,18 @@ async function main() {
 
     // Use admin client to inspect full group balances (since expenses RLS scopes select to involved users)
     const before = await getGroupBalanceState(admin, createdGroupId);
-    assert(before.owed(shyam.userId, ram.userId) === 20, `Expected Shyam->Ram=20, got ${before.owed(shyam.userId, ram.userId)}`);
-    assert(before.owed(prem.userId, shyam.userId) === 20, `Expected Prem->Shyam=20, got ${before.owed(prem.userId, shyam.userId)}`);
-    assert(before.owed(prem.userId, ram.userId) === 0, `Expected Prem->Ram=0, got ${before.owed(prem.userId, ram.userId)}`);
+    assert(
+      before.owed(shyam.userId, ram.userId) === 20,
+      `Expected Shyam->Ram=20, got ${before.owed(shyam.userId, ram.userId)}`,
+    );
+    assert(
+      before.owed(prem.userId, shyam.userId) === 20,
+      `Expected Prem->Shyam=20, got ${before.owed(prem.userId, shyam.userId)}`,
+    );
+    assert(
+      before.owed(prem.userId, ram.userId) === 0,
+      `Expected Prem->Ram=0, got ${before.owed(prem.userId, ram.userId)}`,
+    );
     logStep("Step 2: Create initial debts", "PASS", "Shyam->Ram = ₹20.00, Prem->Shyam = ₹20.00");
 
     // Step 3: Execute Manual Debt Transfer (as Shyam)
@@ -319,7 +372,11 @@ async function main() {
       },
     ]);
     if (nErr) throw new Error(`Insert debt_transfer notifications failed: ${nErr.message}`);
-    logStep("Step 3: Execute debt transfer as Shyam", "PASS", `transferId=${transfer.id} (RLS allowed)`);
+    logStep(
+      "Step 3: Execute debt transfer as Shyam",
+      "PASS",
+      `transferId=${transfer.id} (RLS allowed)`,
+    );
 
     // Step 4: Verify Final Balances, Visibility & Notifications
     const after = await getGroupBalanceState(admin, createdGroupId);
@@ -338,7 +395,10 @@ async function main() {
         .select("*")
         .eq("group_id", createdGroupId);
       if (seenErr) throw new Error(`${u.fullName} read debt_transfers failed: ${seenErr.message}`);
-      assert((seen ?? []).some((t) => t.id === transfer.id), `${u.fullName} could not see transfer ${transfer.id}`);
+      assert(
+        (seen ?? []).some((t) => t.id === transfer.id),
+        `${u.fullName} could not see transfer ${transfer.id}`,
+      );
     }
 
     // Verify Ram & Prem each received a debt_transfer notification
@@ -350,7 +410,10 @@ async function main() {
         .eq("group_id", createdGroupId)
         .eq("type", "debt_transfer");
       if (nfErr) throw new Error(`${u.fullName} read notifications failed: ${nfErr.message}`);
-      assert((notifs ?? []).length === 1, `Expected 1 debt_transfer notification for ${u.fullName}, got ${notifs?.length ?? 0}`);
+      assert(
+        (notifs ?? []).length === 1,
+        `Expected 1 debt_transfer notification for ${u.fullName}, got ${notifs?.length ?? 0}`,
+      );
     }
 
     logStep(
@@ -377,7 +440,11 @@ async function main() {
       );
     } catch (cleanErr) {
       failed = true;
-      logStep("Step 5: Cleanup", "FAIL", cleanErr instanceof Error ? cleanErr.message : String(cleanErr));
+      logStep(
+        "Step 5: Cleanup",
+        "FAIL",
+        cleanErr instanceof Error ? cleanErr.message : String(cleanErr),
+      );
     }
   }
 

@@ -10,7 +10,7 @@ const CACHE_STORE = "data_cache";
 const SYNC_QUEUE_STORE = "sync_queue";
 const RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 3 months
 
-export interface CacheEntry<T = any> {
+export interface CacheEntry<T = unknown> {
   key: string;
   data: T;
   updatedAt: number;
@@ -19,7 +19,7 @@ export interface CacheEntry<T = any> {
 export interface SyncQueueItem {
   id: string;
   action: "add_expense" | "send_message" | "mark_paid";
-  payload: any;
+  payload: unknown;
   createdAt: number;
   retries: number;
   lastAttempt?: number;
@@ -33,7 +33,7 @@ const FAST_CACHE_PREFIX = "splity_fast_cache:";
 // In-memory warm cache: populated on startup from localStorage and on IDB reads.
 // Provides synchronous (0ms) reads for React Query placeholderData on app restart.
 // ─────────────────────────────────────────────────────────────────────────────
-const warmCache = new Map<string, { data: any; updatedAt: number }>();
+const warmCache = new Map<string, { data: unknown; updatedAt: number }>();
 
 // Synchronously hydrate warmCache from localStorage on module evaluation
 if (typeof window !== "undefined" && window.localStorage) {
@@ -190,7 +190,9 @@ export async function getCachedData<T>(key: string): Promise<T | null> {
         if (payload.length < 500_000) {
           window.localStorage.setItem(FAST_CACHE_PREFIX + key, payload);
         }
-      } catch {}
+      } catch {
+        // Ignore localStorage failures in private or restricted browsing modes.
+      }
     }
 
     return result.data;
@@ -206,7 +208,9 @@ export async function deleteCachedData(key: string): Promise<void> {
     if (typeof window !== "undefined" && window.localStorage) {
       try {
         window.localStorage.removeItem(FAST_CACHE_PREFIX + key);
-      } catch {}
+      } catch {
+        // Ignore localStorage failures in private or restricted browsing modes.
+      }
     }
     const db = await getDb();
     const tx = db.transaction(CACHE_STORE, "readwrite");
@@ -246,7 +250,7 @@ export async function pruneExpiredCache(): Promise<void> {
 
 export async function enqueueSyncAction(
   action: SyncQueueItem["action"],
-  payload: any
+  payload: unknown,
 ): Promise<string> {
   const db = await getDb();
   const tx = db.transaction(SYNC_QUEUE_STORE, "readwrite");
@@ -334,9 +338,7 @@ export async function updateSyncItemRetry(id: string, retries: number): Promise<
 
 let syncRunnerStarted = false;
 
-export function startBackgroundSync(
-  executor: (item: SyncQueueItem) => Promise<boolean>
-) {
+export function startBackgroundSync(executor: (item: SyncQueueItem) => Promise<boolean>) {
   if (syncRunnerStarted || typeof window === "undefined") return;
   syncRunnerStarted = true;
 

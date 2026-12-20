@@ -51,6 +51,11 @@ export type GroqContextProfile = {
   email?: string | null;
 };
 
+export type GroqContextMember = {
+  id?: string;
+  name: string;
+};
+
 export type GroqAssistantContext = {
   totalOwe: number;
   totalOwed: number;
@@ -58,6 +63,7 @@ export type GroqAssistantContext = {
   balances: GroqContextBalance[];
   expenses: GroqContextExpense[];
   profile?: GroqContextProfile;
+  members?: GroqContextMember[];
   friends?: GroqContextFriend[];
   notifications?: GroqContextNotification[];
 };
@@ -95,11 +101,21 @@ export const GROQ_TOOL_DEFINITIONS = [
         properties: {
           query: {
             type: "string",
-            description: "Natural-language search query, e.g. 'who paid hotel', 'pending invites', 'my UPI ID', 'Priya share'.",
+            description:
+              "Natural-language search query, e.g. 'who paid hotel', 'pending invites', 'my UPI ID', 'Priya share'.",
           },
           docType: {
             type: "string",
-            enum: ["all", "summary", "profile", "group", "expense", "balance", "notification", "friend"],
+            enum: [
+              "all",
+              "summary",
+              "profile",
+              "group",
+              "expense",
+              "balance",
+              "notification",
+              "friend",
+            ],
             description: "Optional record type filter.",
           },
           topK: {
@@ -179,7 +195,8 @@ export const GROQ_TOOL_DEFINITIONS = [
         properties: {
           query: {
             type: "string",
-            description: "Keyword to match against expense description or group name, e.g. 'cab', 'hotel', 'electricity'.",
+            description:
+              "Keyword to match against expense description or group name, e.g. 'cab', 'hotel', 'electricity'.",
           },
           groupName: {
             type: "string",
@@ -191,7 +208,8 @@ export const GROQ_TOOL_DEFINITIONS = [
           },
           days: {
             type: "number",
-            description: "Optional lookback window in days (default: all available cached expenses).",
+            description:
+              "Optional lookback window in days (default: all available cached expenses).",
           },
         },
       },
@@ -214,6 +232,12 @@ export const GROQ_TOOL_DEFINITIONS = [
           },
           groupName: { type: "string", description: "Best matching group name if known." },
           splitMode: { type: "string", enum: ["equal", "exact", "custom"] },
+          participantNames: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Optional names explicitly included in parentheses or split text. Use the known member names exactly when possible.",
+          },
         },
         required: ["description", "amount"],
       },
@@ -223,16 +247,145 @@ export const GROQ_TOOL_DEFINITIONS = [
 
 function inferCategory(description: string): string {
   const d = description.toLowerCase();
-  if (/food|pizza|burger|dinner|lunch|breakfast|cafe|restaurant|snack|coffee|tea|chai|swiggy|zomato|biryani/.test(d)) return "food";
-  if (/bill|wifi|electricity|power|water|recharge|utility|gas|rent|maintenance|internet|broadband/.test(d)) return "utilities";
-  if (/shopping|grocery|groceries|market|store|clothes|amazon|blinkit|zepto|milk|dmart/.test(d)) return "shopping";
-  if (/cab|uber|ola|auto|taxi|metro|train|flight|fuel|petrol|diesel|travel|bus|rapido/.test(d)) return "transport";
-  if (/movie|cinema|theatre|show|netflix|game|party|pub|club|beer|drink|event|concert/.test(d)) return "entertainment";
+  if (
+    /food|pizza|burger|dinner|lunch|breakfast|cafe|restaurant|snack|coffee|tea|chai|swiggy|zomato|biryani/.test(
+      d,
+    )
+  )
+    return "food";
+  if (
+    /bill|wifi|electricity|power|water|recharge|utility|gas|rent|maintenance|internet|broadband/.test(
+      d,
+    )
+  )
+    return "utilities";
+  if (/shopping|grocery|groceries|market|store|clothes|amazon|blinkit|zepto|milk|dmart/.test(d))
+    return "shopping";
+  if (/cab|uber|ola|auto|taxi|metro|train|flight|fuel|petrol|diesel|travel|bus|rapido/.test(d))
+    return "transport";
+  if (/movie|cinema|theatre|show|netflix|game|party|pub|club|beer|drink|event|concert/.test(d))
+    return "entertainment";
   return "other";
 }
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+function normalizeMemberName(name: string): string {
+  return name.trim().replace(/^@/, "").replace(/\s+/g, " ");
+}
+
+function cleanLookupName(name: string): string {
+  return normalizeMemberName(name).toLowerCase();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function splitParticipantText(text: string): string[] {
+  return text
+    .split(/[,/&]|\band\b/gi)
+    .map((part) => part.trim().replace(/^[@#]/, ""))
+    .filter(Boolean);
+}
+
+type ParticipantDetection = {
+  matchedNames: string[];
+  participantTokens: string[];
+  hasExplicitParticipants: boolean;
+};
+
+function findMemberMatch(token: string, memberNames: string[]): string | null {
+  const query = cleanLookupName(token);
+  if (!query) return null;
+
+  const candidates = memberNames
+    .map((name) => normalizeMemberName(name))
+    .filter(Boolean)
+    .map((name) => ({
+      name,
+      clean: cleanLookupName(name),
+      first: cleanLookupName(name).split(" ")[0] ?? "",
+    }));
+
+  if (query === "me" || query === "you") {
+    return candidates.find((candidate) => candidate.clean === "you")?.name ?? null;
+  }
+
+  const exact = candidates.find((candidate) => candidate.clean === query);
+  if (exact) return exact.name;
+
+  const firstNameMatches = candidates.filter((candidate) => candidate.first === query);
+  if (firstNameMatches.length === 1) return firstNameMatches[0].name;
+
+  const prefixMatches = candidates.filter(
+    (candidate) => candidate.clean.startsWith(query) || candidate.first.startsWith(query),
+  );
+  return prefixMatches.length === 1 ? prefixMatches[0].name : null;
+}
+
+export function matchParticipantNames(requestedNames: string[], memberNames: string[]): string[] {
+  return Array.from(
+    new Set(
+      requestedNames
+        .map((name) => findMemberMatch(name, memberNames))
+        .filter((name): name is string => Boolean(name)),
+    ),
+  );
+}
+
+function detectParticipantMatches(raw: string, memberNames: string[]): ParticipantDetection {
+  const parentheticalParts = Array.from(raw.matchAll(/\(([^)]*)\)/g)).map((match) => match[1]);
+  const splitClause = raw.match(/\b(?:split|share|shared|between|among|with)\b\s+(.+)$/i)?.[1];
+  const explicitFragments = [...parentheticalParts, ...(splitClause ? [splitClause] : [])];
+  const explicitTokens = explicitFragments.flatMap(splitParticipantText);
+
+  if (explicitTokens.length > 0) {
+    return {
+      matchedNames: matchParticipantNames(explicitTokens, memberNames),
+      participantTokens: explicitTokens,
+      hasExplicitParticipants: true,
+    };
+  }
+
+  const inlineMatches = memberNames
+    .map((name) => normalizeMemberName(name))
+    .filter(Boolean)
+    .filter((name) => {
+      const clean = cleanLookupName(name);
+      const first = clean.split(" ")[0] ?? "";
+      const pattern =
+        clean === "you" ? "(?:you|me)" : `(?:${escapeRegExp(clean)}|${escapeRegExp(first)})`;
+      return new RegExp(`(?:^|[^a-z0-9])${pattern}(?=$|[^a-z0-9])`, "i").test(raw);
+    });
+
+  return {
+    matchedNames: inlineMatches,
+    participantTokens: inlineMatches.map((name) => cleanLookupName(name).split(" ")[0] ?? name),
+    hasExplicitParticipants: inlineMatches.length > 0,
+  };
+}
+
+export function cleanExpenseDescription(text: string, participantNames: string[] = []): string {
+  let description = text
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(?:split|share|shared|between|among|with)\b.*$/i, " ");
+
+  for (const name of participantNames) {
+    const clean = normalizeMemberName(name);
+    const first = clean.split(/\s+/)[0] ?? clean;
+    for (const value of new Set([clean, first])) {
+      if (!value) continue;
+      description = description.replace(new RegExp(`@?\\b${escapeRegExp(value)}\\b`, "gi"), " ");
+    }
+  }
+
+  return description
+    .replace(/[,•–—\-()[\]@]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function formatDateTime(iso: string): string {
@@ -255,7 +408,8 @@ export function executeGroqTool(
 ): unknown {
   if (name === "get_spending_summary") {
     const days = Math.max(1, Math.min(365, Number(args.days) || 30));
-    const groupFilter = typeof args.groupName === "string" ? args.groupName.trim().toLowerCase() : "";
+    const groupFilter =
+      typeof args.groupName === "string" ? args.groupName.trim().toLowerCase() : "";
     const cutoff = Date.now() - days * 86_400_000;
     const filtered = (context.expenses ?? []).filter((e) => {
       const ts = Date.parse(e.createdAt);
@@ -361,10 +515,13 @@ export function executeGroqTool(
 
   if (name === "search_expenses") {
     const q = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
-    const groupFilter = typeof args.groupName === "string" ? args.groupName.trim().toLowerCase() : "";
-    const categoryFilter = typeof args.category === "string" ? args.category.trim().toLowerCase() : "";
+    const groupFilter =
+      typeof args.groupName === "string" ? args.groupName.trim().toLowerCase() : "";
+    const categoryFilter =
+      typeof args.category === "string" ? args.category.trim().toLowerCase() : "";
     const days = Number(args.days);
-    const cutoff = Number.isFinite(days) && days > 0 ? Date.now() - Math.min(3650, days) * 86_400_000 : null;
+    const cutoff =
+      Number.isFinite(days) && days > 0 ? Date.now() - Math.min(3650, days) * 86_400_000 : null;
 
     const matches = (context.expenses ?? [])
       .filter((e) => {
@@ -423,24 +580,26 @@ export function executeGroqTool(
 
   if (name === "compare_groups") {
     const regular = (context.expenses ?? []).filter((e) => !e.isSettlement && Number(e.amount) > 0);
-    const rows = (context.groups ?? []).map((g) => {
-      const gExp = regular.filter((e) => e.groupName === g.name);
-      const total = round2(gExp.reduce((s, e) => s + Number(e.amount), 0));
-      const catMap = new Map<string, number>();
-      for (const e of gExp) {
-        const cat = inferCategory(e.description);
-        catMap.set(cat, (catMap.get(cat) ?? 0) + Number(e.amount));
-      }
-      const topCat = [...catMap.entries()].sort((a, b) => b[1] - a[1])[0];
-      return {
-        groupName: g.name,
-        totalSpent: total,
-        expenseCount: gExp.length,
-        topCategory: topCat ? topCat[0] : null,
-        netBalance: g.netBalance !== undefined ? round2(g.netBalance) : null,
-        autoSettleEnabled: g.allowDebtTransfer ?? null,
-      };
-    }).sort((a, b) => b.totalSpent - a.totalSpent);
+    const rows = (context.groups ?? [])
+      .map((g) => {
+        const gExp = regular.filter((e) => e.groupName === g.name);
+        const total = round2(gExp.reduce((s, e) => s + Number(e.amount), 0));
+        const catMap = new Map<string, number>();
+        for (const e of gExp) {
+          const cat = inferCategory(e.description);
+          catMap.set(cat, (catMap.get(cat) ?? 0) + Number(e.amount));
+        }
+        const topCat = [...catMap.entries()].sort((a, b) => b[1] - a[1])[0];
+        return {
+          groupName: g.name,
+          totalSpent: total,
+          expenseCount: gExp.length,
+          topCategory: topCat ? topCat[0] : null,
+          netBalance: g.netBalance !== undefined ? round2(g.netBalance) : null,
+          autoSettleEnabled: g.allowDebtTransfer ?? null,
+        };
+      })
+      .sort((a, b) => b.totalSpent - a.totalSpent);
 
     return {
       currency: "INR",
@@ -450,12 +609,25 @@ export function executeGroqTool(
   }
 
   if (name === "parse_expense_draft") {
-    const description = String(args.description ?? "").trim() || "Shared expense";
+    const requestedParticipantNames = Array.isArray(args.participantNames)
+      ? args.participantNames.filter((value): value is string => typeof value === "string")
+      : [];
+    const matchedParticipantNames = matchParticipantNames(
+      requestedParticipantNames,
+      (context.members ?? []).map((member) => member.name),
+    );
+    const rawDescription = String(args.description ?? "").trim() || "Shared expense";
+    const cleanedDescription = cleanExpenseDescription(rawDescription, matchedParticipantNames);
+    const description = cleanedDescription
+      ? cleanedDescription.charAt(0).toUpperCase() + cleanedDescription.slice(1)
+      : "Shared expense";
     const amount = round2(Math.max(0, Number(args.amount) || 0));
     const category = typeof args.category === "string" ? args.category : inferCategory(description);
     const groupMatch =
       typeof args.groupName === "string"
-        ? context.groups.find((g) => g.name.toLowerCase().includes(args.groupName!.toString().toLowerCase()))
+        ? context.groups.find((g) =>
+            g.name.toLowerCase().includes(args.groupName!.toString().toLowerCase()),
+          )
         : undefined;
     return {
       readOnlyDraft: true,
@@ -466,6 +638,7 @@ export function executeGroqTool(
       groupId: groupMatch?.id ?? null,
       groupName: groupMatch?.name ?? (typeof args.groupName === "string" ? args.groupName : null),
       splitMode: typeof args.splitMode === "string" ? args.splitMode : "equal",
+      participantNames: matchedParticipantNames,
     };
   }
 
@@ -481,6 +654,7 @@ export type LocalExpenseDraft = {
   groupId: string | null;
   groupName: string | null;
   matchedParticipantNames: string[];
+  hasExplicitParticipants: boolean;
   splitMode: "equal" | "amount" | "percentage";
 };
 
@@ -514,28 +688,29 @@ export function parseLocalExpenseDraft(
   const lower = raw.toLowerCase();
   const groupMatch = groups.find((g) => lower.includes(g.name.toLowerCase())) ?? null;
 
-  const matchedParticipantNames = memberNames.filter((name) => {
-    const clean = name.trim().replace(/^@/, "").toLowerCase();
-    if (!clean || clean === "you") return false;
-    return new RegExp(`(?:^|[^a-z0-9])${clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^a-z0-9])`, "i").test(raw);
-  });
+  const participantDetection = detectParticipantMatches(raw, memberNames);
 
   // Strip currency, amount, filler words, matched group name & "with ..." suffix for a clean title
   let desc = raw
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(?:split|share|shared|between|among|with)\b.*$/i, " ")
     .replace(/(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d{1,2})?/gi, " ")
     .replace(/\b\d[\d,]*(?:\.\d{1,2})?\s*(?:rs\.?|inr|rupees?|bucks?)?\b/gi, " ")
-    .replace(/\b(?:split|equally|equal|between|among|with|paid|spent|for|on|in|and|my|the|a|an)\b/gi, " ");
+    .replace(
+      /\b(?:split|equally|equal|between|among|with|paid|spent|for|on|in|and|my|the|a|an)\b/gi,
+      " ",
+    );
   if (groupMatch) {
-    desc = desc.replace(new RegExp(groupMatch.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ");
+    desc = desc.replace(
+      new RegExp(groupMatch.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+      " ",
+    );
   }
-  for (const name of matchedParticipantNames) {
-    const clean = name.trim().replace(/^@/, "");
-    desc = desc.replace(new RegExp(`@?\\b${clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), " ");
-  }
-  desc = desc.replace(/[,•–—\-()[\]@]+/g, " ").replace(/\s+/g, " ").trim();
-  const description = desc
-    ? desc.charAt(0).toUpperCase() + desc.slice(1)
-    : "Shared expense";
+  desc = cleanExpenseDescription(desc, [
+    ...participantDetection.matchedNames,
+    ...participantDetection.participantTokens,
+  ]);
+  const description = desc ? desc.charAt(0).toUpperCase() + desc.slice(1) : "Shared expense";
 
   return {
     description,
@@ -543,7 +718,8 @@ export function parseLocalExpenseDraft(
     category: inferCategory(raw),
     groupId: groupMatch?.id ?? null,
     groupName: groupMatch?.name ?? null,
-    matchedParticipantNames,
+    matchedParticipantNames: participantDetection.matchedNames,
+    hasExplicitParticipants: participantDetection.hasExplicitParticipants,
     splitMode: "equal",
   };
 }
@@ -608,8 +784,11 @@ export function parseLocalExpenseDrafts(
   if (drafts.length === 0) return [parseLocalExpenseDraft(raw, groups, memberNames)];
 
   // Only inherit shared participants if the last item specifies participants and earlier ones omit them
-  const sharedParticipants = [...drafts].reverse().find((d) => d.matchedParticipantNames.length > 0)?.matchedParticipantNames ?? [];
-  const hasAnyExplicitPerItem = drafts.filter((d) => d.matchedParticipantNames.length > 0).length >= 2;
+  const sharedParticipants =
+    [...drafts].reverse().find((d) => d.matchedParticipantNames.length > 0)
+      ?.matchedParticipantNames ?? [];
+  const hasAnyExplicitPerItem =
+    drafts.filter((d) => d.matchedParticipantNames.length > 0).length >= 2;
   const sharedGroup = drafts.find((d) => d.groupId) ?? null;
 
   return drafts.map((d) => ({
@@ -620,6 +799,8 @@ export function parseLocalExpenseDrafts(
         : !hasAnyExplicitPerItem && sharedParticipants.length > 0
           ? sharedParticipants
           : [],
+    hasExplicitParticipants:
+      d.hasExplicitParticipants || (!hasAnyExplicitPerItem && sharedParticipants.length > 0),
     groupId: d.groupId ?? sharedGroup?.groupId ?? null,
     groupName: d.groupName ?? sharedGroup?.groupName ?? null,
   }));
@@ -683,7 +864,8 @@ export function analyzePeriodExpenses(
   for (const e of expenses) {
     const dt = new Date(e.created_at);
     const amount = Number(e.amount);
-    if (Number.isNaN(dt.getTime()) || dt < start || !Number.isFinite(amount) || amount <= 0) continue;
+    if (Number.isNaN(dt.getTime()) || dt < start || !Number.isFinite(amount) || amount <= 0)
+      continue;
     totalSpent += amount;
     expenseCount += 1;
     const cat = inferCategory(e.description);
@@ -703,7 +885,10 @@ export function analyzePeriodExpenses(
       : null;
 
   const sortedGroups = [...byGroup.entries()].sort((a, b) => b[1] - a[1]);
-  const topGroup = sortedGroups.length > 0 ? { name: sortedGroups[0][0], amount: round2(sortedGroups[0][1]) } : null;
+  const topGroup =
+    sortedGroups.length > 0
+      ? { name: sortedGroups[0][0], amount: round2(sortedGroups[0][1]) }
+      : null;
 
   const totalOwe = round2(iOwe.reduce((s, b) => s + b.amount, 0));
   const totalOwed = round2(owedToMe.reduce((s, b) => s + b.amount, 0));
@@ -712,14 +897,20 @@ export function analyzePeriodExpenses(
 
   let chainCount = 0;
   for (const d of iOwe) {
-    if (owedToMe.some((c) => c.name !== d.name && (!d.groupName || !c.groupName || d.groupName === c.groupName))) {
+    if (
+      owedToMe.some(
+        (c) => c.name !== d.name && (!d.groupName || !c.groupName || d.groupName === c.groupName),
+      )
+    ) {
       chainCount += 1;
     }
   }
 
   const advice: string[] = [];
   if (expenseCount === 0) {
-    advice.push(`No shared expenses logged ${period === "today" ? "today" : `in the last ${PERIOD_DAYS[period]} days`} — nice quiet stretch.`);
+    advice.push(
+      `No shared expenses logged ${period === "today" ? "today" : `in the last ${PERIOD_DAYS[period]} days`} — nice quiet stretch.`,
+    );
   } else if (topCategory && topGroup) {
     advice.push(
       `${topCategory.category.charAt(0).toUpperCase() + topCategory.category.slice(1)} drives ${topCategory.sharePct}% of ${PERIOD_LABELS[period].toLowerCase()} spend (${formatInr(topCategory.amount)}), led by ${topGroup.name}.`,
@@ -727,13 +918,19 @@ export function analyzePeriodExpenses(
   }
 
   if (chainCount > 0) {
-    advice.push(`Auto Settle opportunity: ${chainCount} debt chain(s) can be passed through instead of making two separate payments.`);
+    advice.push(
+      `Auto Settle opportunity: ${chainCount} debt chain(s) can be passed through instead of making two separate payments.`,
+    );
   } else if (iOwe.length > 0) {
     const biggest = [...iOwe].sort((a, b) => b.amount - a.amount)[0];
-    advice.push(`Clear ${biggest.name} (${formatInr(biggest.amount)}) first to shrink your open payables fastest.`);
+    advice.push(
+      `Clear ${biggest.name} (${formatInr(biggest.amount)}) first to shrink your open payables fastest.`,
+    );
   } else if (owedToMe.length > 0) {
     const biggest = [...owedToMe].sort((a, b) => b.amount - a.amount)[0];
-    advice.push(`You owe nothing right now — send a gentle reminder to ${biggest.name} (${formatInr(biggest.amount)}).`);
+    advice.push(
+      `You owe nothing right now — send a gentle reminder to ${biggest.name} (${formatInr(biggest.amount)}).`,
+    );
   } else {
     advice.push("Every group balance is completely settled.");
   }

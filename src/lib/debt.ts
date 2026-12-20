@@ -1,4 +1,5 @@
 import type { DebtTransfer, Expense, ExpenseSplit, PairwiseDebt } from "./app-types";
+import { DEFAULT_CURRENCY, formatCurrency as formatAmount } from "./currency.ts";
 
 function normalizeAmount(amount: number): number {
   return Math.round(amount * 100) / 100;
@@ -60,10 +61,6 @@ export function computePairwiseDebts(
     .sort((left, right) => right.amount - left.amount);
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2,
-  }).format(amount);
+export function formatCurrency(amount: number, currency = DEFAULT_CURRENCY): string {
+  return formatAmount(amount, currency);
 }

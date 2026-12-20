@@ -1,17 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-
-interface AuthContextValue {
-  session: Session | null;
-  user: User | null;
-  loading: boolean;
-  isPasswordRecovery: boolean;
-  clearPasswordRecovery: () => void;
-  signOut: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+import { AuthContext, useAuth, type AuthProviderProps } from "@/hooks/auth-context";
 const PASSWORD_RECOVERY_KEY = "splity-password-recovery";
 
 function isBrowserPasswordRecovery() {
@@ -20,7 +10,7 @@ function isBrowserPasswordRecovery() {
   );
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: AuthProviderProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(isBrowserPasswordRecovery);
@@ -95,8 +85,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
-  return ctx;
-}
+// Keep the original module path compatible with routes and components that
+// still import useAuth from this provider module.
+export { useAuth };

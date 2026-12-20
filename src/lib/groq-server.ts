@@ -36,7 +36,10 @@ async function readLocalDotEnv(key: string): Promise<string | undefined> {
       if (eq === -1) continue;
       const k = line.slice(0, eq).trim();
       if (k !== key) continue;
-      const v = line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+      const v = line
+        .slice(eq + 1)
+        .trim()
+        .replace(/^["']|["']$/g, "");
       return v || undefined;
     }
   } catch {
@@ -63,6 +66,96 @@ type UpstreamMessage = {
     function: { name: string; arguments: string };
   }[];
 };
+
+async function handleQuickFillRequest(
+  apiKey: string,
+  model: string,
+  text: string,
+  context: GroqAssistantContext,
+): Promise<Response> {
+  const raw = text.trim();
+  if (!raw) return json({ configured: true, model, error: "Provide expense text to parse." }, 400);
+
+  const knownMembers = (context.members ?? []).map((member) => member.name).filter(Boolean);
+  const memberHint = knownMembers.length > 0 ? knownMembers.join(", ") : "none provided";
+  const upstream = await fetch(GROQ_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        {
+          role: "system",
+          content: [
+            "Parse exactly one SplityPay expense draft and return only a JSON object.",
+            "Never save anything. The JSON keys are description, amount, category, groupName, splitMode, and participantNames.",
+            "Do not use Markdown fences, commentary, or tool calls. Use a JSON number for amount, a JSON array for participantNames, and null for an unknown groupName.",
+            `Known group members: ${memberHint}.`,
+            "When the input explicitly names participants in parentheses or split text, return those names in participantNames using the known member names; resolve first names and unique prefixes. Map me/you to You when You is present.",
+          ].join(" "),
+        },
+        { role: "user", content: raw },
+      ],
+      temperature: 0.1,
+      max_tokens: 512,
+    }),
+  });
+
+  if (!upstream.ok) {
+    const responseText = await upstream.text();
+    return json(
+      {
+        configured: true,
+        model,
+        error: `Groq API error (${upstream.status}): ${responseText.slice(0, 240)}`,
+      },
+      upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
+    );
+  }
+
+  const data = (await upstream.json()) as {
+    choices?: { message?: { content?: string | null } }[];
+  };
+  const content = data.choices?.[0]?.message?.content?.trim() ?? "";
+  if (!content) {
+    return json(
+      {
+        configured: true,
+        model,
+        error: "Groq did not return a quick-fill JSON draft.",
+      },
+      502,
+    );
+  }
+
+  let args: Record<string, unknown> = {};
+  try {
+    const jsonContent = content
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    args = JSON.parse(jsonContent) as Record<string, unknown>;
+  } catch {
+    return json(
+      {
+        configured: true,
+        model,
+        error: `Groq returned invalid quick-fill JSON: ${content.slice(0, 240)}`,
+      },
+      502,
+    );
+  }
+
+  const result = executeGroqTool("parse_expense_draft", args, context);
+  return json({
+    configured: true,
+    model,
+    toolsUsed: [{ name: "parse_expense_draft", args, result }],
+  });
+}
 
 export async function handleGroqRequest(request: Request): Promise<Response> {
   const apiKey = await getEnv("GROQ_API_KEY");
@@ -92,16 +185,16 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
     );
   }
 
-  let body: { messages?: GroqChatMessage[]; context?: GroqAssistantContext };
+  let body: {
+    intent?: string;
+    text?: string;
+    messages?: GroqChatMessage[];
+    context?: GroqAssistantContext;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return json({ configured: true, error: "Invalid JSON body" }, 400);
-  }
-
-  const incomingMessages = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
-  if (incomingMessages.length === 0) {
-    return json({ configured: true, error: "Provide at least one message." }, 400);
   }
 
   const context: GroqAssistantContext = {
@@ -112,8 +205,31 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
     expenses: Array.isArray(body.context?.expenses) ? body.context!.expenses.slice(0, 120) : [],
     profile: body.context?.profile,
     friends: Array.isArray(body.context?.friends) ? body.context!.friends.slice(0, 50) : [],
-    notifications: Array.isArray(body.context?.notifications) ? body.context!.notifications.slice(0, 40) : [],
+    notifications: Array.isArray(body.context?.notifications)
+      ? body.context!.notifications.slice(0, 40)
+      : [],
+    members: Array.isArray(body.context?.members) ? body.context!.members.slice(0, 50) : [],
   };
+
+  if (body.intent === "parse_expense_draft") {
+    try {
+      return await handleQuickFillRequest(apiKey, model, body.text ?? "", context);
+    } catch (error) {
+      return json(
+        {
+          configured: true,
+          model,
+          error: error instanceof Error ? error.message : "Failed to parse the expense with Groq.",
+        },
+        502,
+      );
+    }
+  }
+
+  const incomingMessages = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
+  if (incomingMessages.length === 0) {
+    return json({ configured: true, error: "Provide at least one message." }, 400);
+  }
 
   // Automatic RAG retrieval grounded on the latest user message
   const lastUserMsg = [...incomingMessages].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -230,7 +346,11 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
     if (!finalRes.ok) {
       const text = await finalRes.text();
       return json(
-        { configured: true, model, error: `Groq API error (${finalRes.status}): ${text.slice(0, 240)}` },
+        {
+          configured: true,
+          model,
+          error: `Groq API error (${finalRes.status}): ${text.slice(0, 240)}`,
+        },
         502,
       );
     }

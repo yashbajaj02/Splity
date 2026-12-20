@@ -13,9 +13,16 @@ export function getInitials(name: string, email: string = ""): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-export function getCleanErrorMessage(error: any): string {
+export function getCleanErrorMessage(error: unknown): string {
   if (!error) return "An unexpected error occurred.";
-  const msg = typeof error === "string" ? error : error.message || String(error);
+  const msg =
+    typeof error === "string"
+      ? error
+      : error instanceof Error
+        ? error.message
+        : typeof error === "object" && "message" in error && typeof error.message === "string"
+          ? error.message
+          : String(error);
   const technicalKeywords = [
     "PostgrestError",
     "duplicate key",
@@ -57,4 +64,3 @@ export function getOptimizedCloudinaryUrl(
   const transform = `f_auto,q_auto,w_${width},h_${height},c_fill`;
   return url.replace("/image/upload/", `/image/upload/${transform}/`);
 }
-

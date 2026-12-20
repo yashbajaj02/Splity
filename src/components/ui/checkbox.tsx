@@ -16,7 +16,9 @@ const Checkbox = React.forwardRef<
     )}
     {...props}
   >
-    <CheckboxPrimitive.Indicator className={cn("grid place-content-center text-current animate-checkmark-pop")}>
+    <CheckboxPrimitive.Indicator
+      className={cn("grid place-content-center text-current animate-checkmark-pop")}
+    >
       <Check className="h-3.5 w-3.5 stroke-[2.5]" />
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>

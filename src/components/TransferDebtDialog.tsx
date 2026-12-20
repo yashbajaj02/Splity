@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, ArrowRightLeft, HelpCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -51,10 +51,13 @@ export function TransferDebtDialog({
   const [note, setNote] = useState<string>("");
   const [showHelp, setShowHelp] = useState(false);
 
-  const getName = (id: string) => {
-    const p = profileMap.get(id);
-    return p?.full_name?.trim() || (p?.username ? `@${p.username}` : "Member");
-  };
+  const getName = useCallback(
+    (id: string) => {
+      const p = profileMap.get(id);
+      return p?.full_name?.trim() || (p?.username ? `@${p.username}` : "Member");
+    },
+    [profileMap],
+  );
 
   const selectedDebtor = useMemo(
     () => eligibleDebtors.find((d) => d.from === selectedDebtorId) ?? eligibleDebtors[0] ?? null,
@@ -104,7 +107,7 @@ export function TransferDebtDialog({
       return `Cannot exceed ₹${selectedDebtor.amount.toFixed(2)} owed by ${getName(selectedDebtor.from)}.`;
     }
     return null;
-  }, [selectedDebtor, amountInput, parsedAmount, owedToCreditor, creditorName]);
+  }, [selectedDebtor, amountInput, parsedAmount, owedToCreditor, creditorName, getName]);
 
   const transferMutation = useMutation({
     mutationFn: () =>
@@ -150,8 +153,11 @@ export function TransferDebtDialog({
                   Transfer Debt
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  You owe <span className="font-semibold text-destructive">₹{owedToCreditor.toFixed(2)}</span> to{" "}
-                  <span className="font-semibold text-foreground">{creditorName}</span>
+                  You owe{" "}
+                  <span className="font-semibold text-destructive">
+                    ₹{owedToCreditor.toFixed(2)}
+                  </span>{" "}
+                  to <span className="font-semibold text-foreground">{creditorName}</span>
                 </DialogDescription>
               </div>
             </div>
@@ -178,7 +184,7 @@ export function TransferDebtDialog({
           )}
         </DialogHeader>
 
-        <div className="p-6 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           {/* Eligible Members List */}
           <div className="space-y-2">
             <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -238,7 +244,10 @@ export function TransferDebtDialog({
           {/* Amount Input */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="transfer-amount" className="text-xs font-semibold text-muted-foreground">
+              <Label
+                htmlFor="transfer-amount"
+                className="text-xs font-semibold text-muted-foreground"
+              >
                 Amount (₹)
               </Label>
               {maxTransferable > 0 && (
@@ -290,7 +299,9 @@ export function TransferDebtDialog({
               <span>
                 <span className="font-bold">{selectedName}</span> will owe{" "}
                 <span className="font-bold">{creditorName}</span>{" "}
-                <span className="font-bold">₹{(Math.round(parsedAmount * 100) / 100).toFixed(2)}</span>{" "}
+                <span className="font-bold">
+                  ₹{(Math.round(parsedAmount * 100) / 100).toFixed(2)}
+                </span>{" "}
                 directly.
               </span>
             </div>

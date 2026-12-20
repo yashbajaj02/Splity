@@ -16,16 +16,10 @@ import { QrPayDialog } from "@/components/QrPayDialog";
 import { PaidDialog } from "@/components/PaidDialog";
 import { ExpenseBreakdownSheet } from "@/components/ExpenseBreakdownSheet";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { formatCurrency } from "@/lib/currency";
 
 export const Route = createFileRoute("/app/settle")({
   component: SettlePage,
-});
-
-const exactCurrency = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
 });
 
 function SettlePage() {
@@ -88,7 +82,9 @@ function SettlePage() {
       {/* Screen 3 Top Bar: Title + Info button */}
       <div className="flex items-center justify-between pt-1">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Money movement</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Money movement
+          </p>
           <h1 className="font-display text-3xl font-semibold tracking-tight">Settle Up</h1>
         </div>
         <button
@@ -103,99 +99,102 @@ function SettlePage() {
 
       {/* Interactive Balance Card with State Switcher & Moving Wave */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-start">
-      <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6">
-        <BalanceCard totalOwe={totalOwe} totalOwed={totalOwed} />
-        <AutoSettleExplainerCard
-          iOwe={data.iOwe.map((b) => ({
-            id: b.counterpartyId,
-            name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
-            amount: b.amount,
-            groupName: b.settlementGroupName,
-          }))}
-          owedToMe={data.owedToMe.map((b) => ({
-            id: b.counterpartyId,
-            name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
-            amount: b.amount,
-            groupName: b.settlementGroupName,
-          }))}
-        />
-        <p className="px-1 text-xs text-muted-foreground">Balances across your shared groups</p>
-      </aside>
-      <div className="min-w-0 space-y-6">
-
-      {/* Screen 3: "You owe" Section */}
-      <div className="space-y-2.5">
-        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
-          You owe
-        </h3>
-        {data.iOwe.length === 0 ? (
-          <div className="glass-panel p-5 text-center text-xs text-muted-foreground font-medium">
-            You don't owe anyone. You're all settled!
-          </div>
-        ) : (
- <div className="apple-inset-group">
-            {data.iOwe.map((b, idx) => (
-              <BalanceItemRow
-                key={b.counterpartyId}
-                b={b}
-                userId={userId}
-                negative
-                index={idx}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Screen 3: "Owed to you" Section */}
-      <div className="space-y-2.5">
-        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
-          Owed to you
-        </h3>
-        {data.owedToMe.length === 0 ? (
-          <div className="glass-panel p-5 text-center text-xs text-muted-foreground font-medium">
-            No one owes you right now.
-          </div>
-        ) : (
- <div className="apple-inset-group">
-            {data.owedToMe.map((b, idx) => (
-              <BalanceItemRow
-                key={b.counterpartyId}
-                b={b}
-                userId={userId}
-                index={idx}
-                onRemind={() => remind.mutate({ debtorId: b.counterpartyId, amount: b.amount })}
-                remindBusy={remind.isPending}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Screen 3: Bottom "Settle Up Now" button */}
-      {data.iOwe.length > 0 && (
-        <div className="pt-2">
-          <QrPayDialog
-            payeeName={data.iOwe[0].profile?.full_name?.trim() || data.iOwe[0].profile?.username?.trim() || "friend"}
-            payeeUpiId={data.iOwe[0].profile?.upi_id ?? null}
-            amount={data.iOwe[0].amount}
-            note="Splity settlement"
-            currentUserId={userId}
-            counterpartyId={data.iOwe[0].counterpartyId}
-            groupId={data.iOwe[0].settlementGroupId ?? undefined}
-            trigger={
-              <button
-                type="button"
- className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold flex items-center justify-center gap-2 shadow-[var(--shadow-2)] transition-all duration-150 active:scale-[0.98] "
-              >
-                <span>Settle Up Now</span>
-                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-              </button>
-            }
+        <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6">
+          <BalanceCard totalOwe={totalOwe} totalOwed={totalOwed} />
+          <AutoSettleExplainerCard
+            iOwe={data.iOwe.map((b) => ({
+              id: b.counterpartyId,
+              name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
+              amount: b.amount,
+              groupName: b.settlementGroupName,
+            }))}
+            owedToMe={data.owedToMe.map((b) => ({
+              id: b.counterpartyId,
+              name: b.profile?.full_name?.trim() || b.profile?.username?.trim() || "Member",
+              amount: b.amount,
+              groupName: b.settlementGroupName,
+            }))}
           />
+          <p className="px-1 text-xs text-muted-foreground">Balances across your shared groups</p>
+        </aside>
+        <div className="min-w-0 space-y-6">
+          {/* Screen 3: "You owe" Section */}
+          <div className="space-y-2.5">
+            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
+              You owe
+            </h3>
+            {data.iOwe.length === 0 ? (
+              <div className="glass-panel p-5 text-center text-xs text-muted-foreground font-medium">
+                You don't owe anyone. You're all settled!
+              </div>
+            ) : (
+              <div className="apple-inset-group">
+                {data.iOwe.map((b, idx) => (
+                  <BalanceItemRow
+                    key={b.counterpartyId}
+                    b={b}
+                    userId={userId}
+                    negative
+                    index={idx}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Screen 3: "Owed to you" Section */}
+          <div className="space-y-2.5">
+            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest px-1">
+              Owed to you
+            </h3>
+            {data.owedToMe.length === 0 ? (
+              <div className="glass-panel p-5 text-center text-xs text-muted-foreground font-medium">
+                No one owes you right now.
+              </div>
+            ) : (
+              <div className="apple-inset-group">
+                {data.owedToMe.map((b, idx) => (
+                  <BalanceItemRow
+                    key={b.counterpartyId}
+                    b={b}
+                    userId={userId}
+                    index={idx}
+                    onRemind={() => remind.mutate({ debtorId: b.counterpartyId, amount: b.amount })}
+                    remindBusy={remind.isPending}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Screen 3: Bottom "Settle Up Now" button */}
+          {data.iOwe.length > 0 && (
+            <div className="pt-2">
+              <QrPayDialog
+                payeeName={
+                  data.iOwe[0].profile?.full_name?.trim() ||
+                  data.iOwe[0].profile?.username?.trim() ||
+                  "friend"
+                }
+                payeeUpiId={data.iOwe[0].profile?.upi_id ?? null}
+                amount={data.iOwe[0].amount}
+                note="Splity settlement"
+                currentUserId={userId}
+                counterpartyId={data.iOwe[0].counterpartyId}
+                groupId={data.iOwe[0].settlementGroupId ?? undefined}
+                trigger={
+                  <button
+                    type="button"
+                    className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold flex items-center justify-center gap-2 shadow-[var(--shadow-2)] transition-all duration-150 active:scale-[0.98] "
+                  >
+                    <span>Settle Up Now</span>
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  </button>
+                }
+              />
+            </div>
+          )}
         </div>
-      )}
-      </div>
       </div>
     </div>
   );
@@ -267,20 +266,22 @@ function BalanceItemRow({
         {/* Left: Avatar & Name (tap to view breakdown) */}
         <div
           onClick={() => setSheetOpen(true)}
-          className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer select-none"
+          className="flex min-w-0 flex-1 cursor-pointer select-none items-center gap-3"
         >
           <Avatar className="w-10 h-10 rounded-full shrink-0 shadow-2xs">
             <AvatarImage src={b.profile?.avatar_url || undefined} alt={displayName} />
-            <AvatarFallback className={`font-bold text-xs ${negative ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary"}`}>
+            <AvatarFallback
+              className={`font-bold text-xs ${negative ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary"}`}
+            >
               {initials}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
-            <p className="font-display font-bold text-sm text-foreground truncate">
+          <div className="min-w-0 flex-1">
+            <p className="break-words font-display text-sm font-bold leading-snug text-foreground">
               {displayName}
             </p>
             {b.settlementGroupName && (
-              <p className="text-xs text-muted-foreground font-medium truncate">
+              <p className="break-words text-xs font-medium leading-snug text-muted-foreground">
                 {b.settlementGroupName}
               </p>
             )}
@@ -288,9 +289,11 @@ function BalanceItemRow({
         </div>
 
         {/* Right: Amount and Action Button (Pay / Remind) */}
-        <div className="flex flex-wrap items-center gap-2 sm:pl-2">
-          <p className={`font-display font-bold tabular-nums text-sm ${negative ? "text-warning" : "text-primary"}`}>
-            {exactCurrency.format(b.amount)}
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2 sm:pl-2">
+          <p
+            className={`whitespace-nowrap font-display text-sm font-bold tabular-nums ${negative ? "text-warning" : "text-primary"}`}
+          >
+            {formatCurrency(b.amount)}
           </p>
 
           {negative ? (

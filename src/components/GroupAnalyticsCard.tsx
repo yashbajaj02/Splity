@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { BarChart3, ChevronDown, ChevronUp } from "lucide-react";
-import { CATEGORY_CONFIG, getExpenseCategory, type ExpenseCategory } from "@/components/CategoryIcon";
+import {
+  CATEGORY_CONFIG,
+  getExpenseCategory,
+  type ExpenseCategory,
+} from "@/components/CategoryIcon";
 import { formatCurrency } from "@/lib/debt";
 import type { Expense, ExpenseSplit } from "@/lib/app-types";
 import { cn } from "@/lib/utils";
@@ -93,7 +97,9 @@ export function GroupAnalyticsCard({
             <BarChart3 size={16} />
           </span>
           <div className="min-w-0">
-            <h2 className="font-display text-base font-semibold text-foreground">Group analytics</h2>
+            <h2 className="font-display text-base font-semibold text-foreground">
+              Group analytics
+            </h2>
             <p className="text-xs text-muted-foreground tabular-nums">
               {formatCurrency(categoryData.total)} across {expenses.length} expense
               {expenses.length === 1 ? "" : "s"}
@@ -108,7 +114,7 @@ export function GroupAnalyticsCard({
       </button>
 
       {expanded && (
-        <div className="grid gap-5 border-t border-border p-5 sm:grid-cols-2">
+        <div className="grid gap-5 border-t border-border p-4 sm:p-5 xl:grid-cols-2">
           {/* Member Paid vs Share */}
           <div className="space-y-3 min-w-0">
             <div className="flex items-center justify-between gap-2">
@@ -132,9 +138,13 @@ export function GroupAnalyticsCard({
                 return (
                   <div key={row.id} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-semibold text-foreground">{row.name}</span>
-                      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                        <span className="font-semibold text-primary">{formatCurrency(row.paid)}</span>
+                      <span className="min-w-0 flex-1 break-words font-semibold leading-snug text-foreground">
+                        {row.name}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+                        <span className="font-semibold text-primary">
+                          {formatCurrency(row.paid)}
+                        </span>
                         {" / "}
                         <span className="text-warning">{formatCurrency(row.share)}</span>
                       </span>
@@ -160,7 +170,11 @@ export function GroupAnalyticsCard({
                           transition={
                             instant
                               ? { duration: 0 }
-                              : { duration: 0.55, delay: idx * 0.05 + 0.04, ease: [0.16, 1, 0.3, 1] }
+                              : {
+                                  duration: 0.55,
+                                  delay: idx * 0.05 + 0.04,
+                                  ease: [0.16, 1, 0.3, 1],
+                                }
                           }
                           style={{ transformOrigin: "left" }}
                           className="h-full w-full rounded-full bg-warning/85"
@@ -182,12 +196,16 @@ export function GroupAnalyticsCard({
               {categoryData.items.slice(0, 5).map((item, idx) => (
                 <div key={item.category} className="space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-foreground">
+                    <span className="flex min-w-0 flex-1 items-start gap-1.5 font-medium text-foreground">
                       <span className="category-dot shrink-0" data-category={item.category} />
-                      <span className="truncate">{CATEGORY_CONFIG[item.category].label}</span>
+                      <span className="min-w-0 break-words leading-snug">
+                        {CATEGORY_CONFIG[item.category].label}
+                      </span>
                     </span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">
-                      <span className="font-semibold text-foreground">{formatCurrency(item.amount)}</span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+                      <span className="font-semibold text-foreground">
+                        {formatCurrency(item.amount)}
+                      </span>
                       <span className="ml-1 text-[10px]">({item.pct}%)</span>
                     </span>
                   </div>

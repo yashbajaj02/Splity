@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/auth-context";
 import { AppLogo } from "@/components/AppLogo";
 import { Button } from "@/components/ui/button";
 import {
@@ -368,4 +368,3 @@ function GoogleIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-

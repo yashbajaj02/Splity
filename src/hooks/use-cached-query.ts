@@ -30,11 +30,7 @@ import { getCachedData, getWarmCache } from "@/lib/offline-db";
  *                  (e.g. "profile:${userId}", "groups:${userId}").
  * @param options   Standard React Query UseQueryOptions.
  */
-export function useCachedQuery<
-  TData,
-  TError = Error,
-  TQueryKey extends QueryKey = QueryKey,
->(
+export function useCachedQuery<TData, TError = Error, TQueryKey extends QueryKey = QueryKey>(
   cacheKey: string,
   options: UseQueryOptions<TData, TError, TData, TQueryKey>,
 ) {
@@ -85,6 +81,11 @@ export function useCachedQuery<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheKey]);
 
+  const placeholderData =
+    warmData !== undefined
+      ? ((() => warmData) as typeof options.placeholderData)
+      : options.placeholderData;
+
   return useQuery<TData, TError, TData, TQueryKey>({
     ...options,
     // placeholderData: the synchronous warm-cache value (if available).
@@ -92,8 +93,6 @@ export function useCachedQuery<
     // and replaces it with server data when the fetch completes.
     // When warmData is undefined (first ever load) we fall through to
     // whatever the caller supplied, preserving the normal skeleton state.
-    placeholderData: warmData !== undefined
-      ? warmData
-      : (options as any).placeholderData,
+    placeholderData,
   });
 }

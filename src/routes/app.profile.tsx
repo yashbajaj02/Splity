@@ -23,7 +23,9 @@ import {
   Gauge,
   Zap,
   Sparkles,
-  Sun, Moon, Monitor,
+  Sun,
+  Moon,
+  Monitor,
   type LucideIcon,
 } from "lucide-react";
 import { useState, useCallback, useRef, useEffect } from "react";
@@ -50,10 +52,14 @@ import {
   getCleanExpenseDescription,
   isSettlementExpense,
 } from "@/lib/api";
-import { getInitials, cn } from "@/lib/utils";
+import { getCleanErrorMessage, getInitials, cn } from "@/lib/utils";
 import { ProfileForm } from "@/components/ProfileForm";
 import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
-import { AvatarPickerDialog, defaultLogo, defaultGroupAvatar } from "@/components/AvatarPickerDialog";
+import {
+  AvatarPickerDialog,
+  defaultLogo,
+  defaultGroupAvatar,
+} from "@/components/AvatarPickerDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,7 +86,7 @@ import type { FriendRequestStatus, UserSearchResult } from "@/lib/app-types";
 
 function getTimeGreeting(): string {
   const h = new Date().getHours();
-  if (h >= 5  && h < 12) return "Good Morning";
+  if (h >= 5 && h < 12) return "Good Morning";
   if (h >= 12 && h < 17) return "Good Afternoon";
   if (h >= 17 && h < 21) return "Good Evening";
   return "Good Night";
@@ -130,7 +136,10 @@ function AddFriendModal({
   const handleSearch = (value: string) => {
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!value.trim()) { setResults([]); return; }
+    if (!value.trim()) {
+      setResults([]);
+      return;
+    }
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       try {
@@ -140,7 +149,7 @@ function AddFriendModal({
         await Promise.all(
           data.map(async (u) => {
             newStatuses[u.id] = await getFriendRequestStatus(currentUserId, u.id);
-          })
+          }),
         );
         setStatuses(newStatuses);
       } catch (e) {
@@ -158,25 +167,38 @@ function AddFriendModal({
       setStatuses((prev) => ({ ...prev, [targetId]: "pending_sent" }));
       toast.success("Friend request sent! ✅");
       onFriendRequestSent();
-    } catch (e: any) {
-      toast.error(e.message || "Could not send request");
+    } catch (e: unknown) {
+      toast.error(getCleanErrorMessage(e) || "Could not send request");
     } finally {
       setSending((prev) => ({ ...prev, [targetId]: false }));
     }
   };
 
   const handleClose = (o: boolean) => {
-    if (!o) { setQuery(""); setResults([]); setStatuses({}); }
+    if (!o) {
+      setQuery("");
+      setResults([]);
+      setStatuses({});
+    }
     onOpenChange(o);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
- <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card">
-        <div className="pt-3 pb-1"><div className="w-10 h-1 bg-secondary rounded-full mx-auto" /></div>
+      <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card">
+        <div className="pt-3 pb-1">
+          <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
+        </div>
         <div className="px-5 py-3 flex items-center justify-between border-b border-border">
-          <DialogTitle className="font-display text-lg font-bold text-foreground">Add Friend</DialogTitle>
-          <button type="button" onClick={() => handleClose(false)} className="w-8 h-8 rounded-full bg-secondary hover:bg-secondary flex items-center justify-center text-muted-foreground transition-colors" aria-label="Close">
+          <DialogTitle className="font-display text-lg font-bold text-foreground">
+            Add Friend
+          </DialogTitle>
+          <button
+            type="button"
+            onClick={() => handleClose(false)}
+            className="w-8 h-8 rounded-full bg-secondary hover:bg-secondary flex items-center justify-center text-muted-foreground transition-colors"
+            aria-label="Close"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -184,12 +206,16 @@ function AddFriendModal({
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
-              type="text" value={query} onChange={(e) => handleSearch(e.target.value)}
+              type="text"
+              value={query}
+              onChange={(e) => handleSearch(e.target.value)}
               placeholder="Search by name or username..."
               className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-border bg-secondary text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-primary/25 transition-all"
               autoFocus
             />
-            {searching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />}
+            {searching && (
+              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />
+            )}
           </div>
         </div>
         <div className="px-5 pb-5 min-h-[140px] max-h-[55vh] overflow-y-auto">
@@ -197,12 +223,16 @@ function AddFriendModal({
             <div className="pt-6 text-center">
               <UserPlus className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
               <p className="text-sm font-semibold text-muted-foreground">Find your friends</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Type a name or @username to search</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Type a name or @username to search
+              </p>
             </div>
           ) : !searching && results.length === 0 ? (
             <div className="pt-6 text-center">
               <p className="text-sm font-semibold text-muted-foreground">No users found</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Try a different name or username</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Try a different name or username
+              </p>
             </div>
           ) : (
             <div className="space-y-1 pt-1">
@@ -213,25 +243,44 @@ function AddFriendModal({
                 const status = statuses[user.id] ?? "none";
                 const isSending = sending[user.id] ?? false;
                 return (
-                  <div key={user.id} className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-secondary transition-colors">
+                  <div
+                    key={user.id}
+                    className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-secondary transition-colors"
+                  >
                     <Avatar className="h-10 w-10 shrink-0">
                       <AvatarImage src={user.avatar_url || undefined} alt={name} />
-                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">{initials}</AvatarFallback>
+                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
+                        {initials}
+                      </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-foreground truncate">{name}</p>
                       {uname && <p className="text-[11px] text-muted-foreground">{uname}</p>}
                     </div>
                     {status === "friends" ? (
-                      <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold"><Check className="w-3 h-3" /> Friends</span>
+                      <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+                        <Check className="w-3 h-3" /> Friends
+                      </span>
                     ) : status === "pending_sent" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-secondary text-muted-foreground text-[11px] font-bold">Sent</span>
+                      <span className="px-2.5 py-1 rounded-full bg-secondary text-muted-foreground text-[11px] font-bold">
+                        Sent
+                      </span>
                     ) : status === "pending_received" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-warning/10 text-warning text-[11px] font-bold">Respond ↑</span>
+                      <span className="px-2.5 py-1 rounded-full bg-warning/10 text-warning text-[11px] font-bold">
+                        Respond ↑
+                      </span>
                     ) : (
-                      <button type="button" disabled={isSending} onClick={() => handleAdd(user.id)}
- className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 disabled:opacity-50">
-                        {isSending ? <Loader2 className="w-3 h-3 animate-spin" /> : <UserPlus className="w-3 h-3" />}
+                      <button
+                        type="button"
+                        disabled={isSending}
+                        onClick={() => handleAdd(user.id)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isSending ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <UserPlus className="w-3 h-3" />
+                        )}
                         Add
                       </button>
                     )}
@@ -270,7 +319,9 @@ function ProfilePage() {
       await updateProfile(userId, { avatar_url: url });
       await queryClient.invalidateQueries({ queryKey: ["profile", userId] });
       toast.success(url ? "Profile photo updated" : "Profile photo removed");
-    } finally { setIsUploadingAvatar(false); }
+    } finally {
+      setIsUploadingAvatar(false);
+    }
   };
 
   const theme = useThemePreference();
@@ -397,14 +448,27 @@ function ProfilePage() {
               <Loader2 className="w-7 h-7 text-white animate-spin" />
             </div>
           )}
-          <button type="button" disabled={isUploadingAvatar} onClick={() => setAvatarMenuOpen(true)}
+          <button
+            type="button"
+            disabled={isUploadingAvatar}
+            onClick={() => setAvatarMenuOpen(true)}
             className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-background"
-            aria-label="Choose profile photo"><Camera size={15} /></button>
-          <AvatarPickerDialog open={avatarMenuOpen} onOpenChange={setAvatarMenuOpen} kind="profile"
-            value={profile.avatar_url} onSave={saveAvatar} />
+            aria-label="Choose profile photo"
+          >
+            <Camera size={15} />
+          </button>
+          <AvatarPickerDialog
+            open={avatarMenuOpen}
+            onOpenChange={setAvatarMenuOpen}
+            kind="profile"
+            value={profile.avatar_url}
+            onSave={saveAvatar}
+          />
         </div>
 
- <h2 className="font-display text-xl font-semibold text-foreground truncate">{displayName}</h2>
+        <h2 className="font-display text-xl font-semibold text-foreground truncate">
+          {displayName}
+        </h2>
         <div className="flex min-w-0 items-center gap-1">
           <span className="text-xs font-semibold text-muted-foreground">{username}</span>
           <div className="w-3.5 h-3.5 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
@@ -425,7 +489,7 @@ function ProfilePage() {
           <button
             key={stat.label}
             type="button"
- className="px-2 py-2 rounded-xl hover:bg-secondary transition-all active:scale-95 text-center flex flex-col items-center justify-center cursor-pointer"
+            className="px-2 py-2 rounded-xl hover:bg-secondary transition-all active:scale-95 text-center flex flex-col items-center justify-center cursor-pointer"
             style={{ "--stagger": idx } as React.CSSProperties}
             onClick={stat.onClick}
           >
@@ -446,7 +510,7 @@ function ProfilePage() {
             }
             setAddFriendOpen(true);
           }}
- className="flex-1 sm:flex-none sm:px-5 h-11 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
+          className="flex-1 sm:flex-none sm:px-5 h-11 rounded-2xl bg-primary hover:bg-primary/85 text-primary-foreground font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add Friends</span>
@@ -468,20 +532,43 @@ function ProfilePage() {
         </h3>
         <div className="apple-inset-group">
           <div className="space-y-3 p-4">
-            <div><p className="text-sm font-semibold">Appearance</p><p className="text-xs text-muted-foreground">Choose a theme or follow your device.</p></div>
-            <div className="theme-segments relative isolate flex gap-1 rounded-full p-1 border border-border" role="group" aria-label="Appearance">
+            <div>
+              <p className="text-sm font-semibold">Appearance</p>
+              <p className="text-xs text-muted-foreground">Choose a theme or follow your device.</p>
+            </div>
+            <div
+              className="theme-segments relative isolate flex gap-1 rounded-full p-1 border border-border"
+              role="group"
+              aria-label="Appearance"
+            >
               <ElasticPill
                 activeKey={theme}
                 className="bg-[var(--glass-elevated)] border border-[var(--glass-border)] shadow-sm"
                 radius={9999}
               />
-              {([{ value: "light", label: "Light", icon: Sun }, { value: "dark", label: "Dark", icon: Moon }, { value: "system", label: "System", icon: Monitor }] as const).map(({ value, label, icon: Icon }) =>
-                <button key={value} type="button" aria-pressed={theme === value} onClick={() => setThemePreference(value)}
+              {(
+                [
+                  { value: "light", label: "Light", icon: Sun },
+                  { value: "dark", label: "Dark", icon: Moon },
+                  { value: "system", label: "System", icon: Monitor },
+                ] as const
+              ).map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={theme === value}
+                  onClick={() => setThemePreference(value)}
                   data-pill-active={theme === value ? "true" : undefined}
-                  className={cn("relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-semibold transition-colors duration-200",
-                    theme === value ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                  className={cn(
+                    "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-semibold transition-colors duration-200",
+                    theme === value
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
                   <Icon size={15} /> {label}
-                </button>)}
+                </button>
+              ))}
             </div>
           </div>
           <div className="space-y-3 p-4">
@@ -509,17 +596,27 @@ function ProfilePage() {
                 {resolvedMotion}
               </span>
             </div>
-            <div className="theme-segments relative isolate flex gap-1 rounded-full p-1 border border-border" role="group" aria-label="Effects and motion">
+            <div
+              className="theme-segments relative isolate flex gap-1 rounded-full p-1 border border-border"
+              role="group"
+              aria-label="Effects and motion"
+            >
               <ElasticPill
                 activeKey={motionMode}
                 className="bg-[var(--glass-elevated)] border border-[var(--glass-border)] shadow-sm"
                 radius={9999}
               />
-              {([
-                { value: "auto", label: "Auto", icon: Gauge },
-                { value: "full", label: "Full", icon: Sparkles },
-                { value: "lite", label: "Lite", icon: Zap },
-              ] as const satisfies readonly { value: MotionMode; label: string; icon: LucideIcon }[]).map(({ value, label, icon: Icon }) => (
+              {(
+                [
+                  { value: "auto", label: "Auto", icon: Gauge },
+                  { value: "full", label: "Full", icon: Sparkles },
+                  { value: "lite", label: "Lite", icon: Zap },
+                ] as const satisfies readonly {
+                  value: MotionMode;
+                  label: string;
+                  icon: LucideIcon;
+                }[]
+              ).map(({ value, label, icon: Icon }) => (
                 <button
                   key={value}
                   type="button"
@@ -528,7 +625,9 @@ function ProfilePage() {
                   data-pill-active={motionMode === value ? "true" : undefined}
                   className={cn(
                     "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-semibold transition-colors duration-200 cursor-pointer",
-                    motionMode === value ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    motionMode === value
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <Icon size={15} /> {label}
@@ -541,12 +640,12 @@ function ProfilePage() {
 
       {/* FRIENDS List Modal */}
       <Dialog open={friendsListOpen} onOpenChange={setFriendsListOpen}>
- <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
+        <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
           {/* Handle */}
           <div className="pt-3 pb-1">
             <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
           </div>
-          
+
           <div className="px-5 py-3 flex items-center justify-between border-b border-border shrink-0">
             <DialogTitle className="font-display text-lg font-bold text-foreground flex items-center gap-2">
               Friends
@@ -558,13 +657,13 @@ function ProfilePage() {
                 setFriendsListOpen(false);
                 setTimeout(() => setAddFriendOpen(true), 150);
               }}
- className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 shadow-sm "
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 shadow-sm "
             >
               <UserPlus className="w-3.5 h-3.5" />
               Add
             </button>
           </div>
-          
+
           <div className="overflow-y-auto flex-1 min-h-[150px] bg-secondary">
             {friendsQuery.isLoading ? (
               <div className="p-5 space-y-3">
@@ -582,14 +681,16 @@ function ProfilePage() {
               <div className="py-12 text-center px-4">
                 <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                 <p className="text-sm font-semibold text-muted-foreground">No friends yet</p>
-                <p className="text-xs text-muted-foreground mt-1">Add people to connect and invite them to groups easily.</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Add people to connect and invite them to groups easily.
+                </p>
                 <button
                   type="button"
                   onClick={() => {
                     setFriendsListOpen(false);
                     setTimeout(() => setAddFriendOpen(true), 150);
                   }}
- className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-bold transition-all active:scale-95 shadow-md "
+                  className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-bold transition-all active:scale-95 shadow-md "
                 >
                   <UserPlus className="w-3.5 h-3.5" /> Find Friends
                 </button>
@@ -602,14 +703,21 @@ function ProfilePage() {
                   const initials = getInitials(name, "");
                   const uname = p?.username ? `@${p.username.replace(/^@/, "")}` : "";
                   return (
-                    <div key={friend.id} className="flex items-center gap-3 p-3.5 group hover:bg-card transition-colors">
+                    <div
+                      key={friend.id}
+                      className="flex items-center gap-3 p-3.5 group hover:bg-card transition-colors"
+                    >
                       <Avatar className="h-10 w-10 shrink-0 shadow-sm border border-border">
                         <AvatarImage src={p?.avatar_url || undefined} alt={name} />
-                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">{initials}</AvatarFallback>
+                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
+                          {initials}
+                        </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-foreground truncate">{name}</p>
-                        {uname && <p className="text-[11px] text-muted-foreground font-medium">{uname}</p>}
+                        {uname && (
+                          <p className="text-[11px] text-muted-foreground font-medium">{uname}</p>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -632,7 +740,7 @@ function ProfilePage() {
 
       {/* GROUPS List Modal */}
       <Dialog open={groupsListOpen} onOpenChange={setGroupsListOpen}>
- <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
+        <DialogContent className="p-0 gap-0 max-w-sm rounded-3xl overflow-hidden border-border bg-card max-h-[85vh] flex flex-col">
           {/* Handle */}
           <div className="pt-3 pb-1">
             <div className="w-10 h-1 bg-secondary rounded-full mx-auto" />
@@ -646,7 +754,7 @@ function ProfilePage() {
             <Link
               to="/app"
               onClick={() => setGroupsListOpen(false)}
- className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 shadow-sm "
+              className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-[11px] font-bold transition-all active:scale-95 shadow-sm "
             >
               <Plus className="w-3.5 h-3.5" />
               New
@@ -670,11 +778,13 @@ function ProfilePage() {
               <div className="py-12 text-center px-4">
                 <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                 <p className="text-sm font-semibold text-muted-foreground">No groups yet</p>
-                <p className="text-xs text-muted-foreground mt-1">You are not connected to any groups yet.</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  You are not connected to any groups yet.
+                </p>
                 <Link
                   to="/app"
                   onClick={() => setGroupsListOpen(false)}
- className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-bold transition-all active:scale-95 shadow-md "
+                  className="mt-4 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary hover:bg-primary/85 text-primary-foreground text-xs font-bold transition-all active:scale-95 shadow-md "
                 >
                   <Plus className="w-3.5 h-3.5" /> Create or Join Group
                 </Link>
@@ -693,8 +803,12 @@ function ProfilePage() {
                       className="flex items-center gap-3 p-3.5 group hover:bg-card transition-colors"
                     >
                       <Avatar className="h-11 w-11 rounded-2xl shrink-0 shadow-sm border border-border">
-                        <AvatarImage src={grp.avatar_url || defaultGroupAvatar(grp.id)} alt={grp.name} className="object-cover rounded-2xl" />
- <AvatarFallback className=" bg-primary text-primary-foreground font-bold text-xs rounded-2xl">
+                        <AvatarImage
+                          src={grp.avatar_url || defaultGroupAvatar(grp.id)}
+                          alt={grp.name}
+                          className="object-cover rounded-2xl"
+                        />
+                        <AvatarFallback className=" bg-primary text-primary-foreground font-bold text-xs rounded-2xl">
                           {initials}
                         </AvatarFallback>
                       </Avatar>
@@ -710,7 +824,12 @@ function ProfilePage() {
                           )}
                         </div>
                         <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
-                          Created {new Date(grp.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
+                          Created{" "}
+                          {new Date(grp.created_at).toLocaleDateString("en-IN", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })}
                         </p>
                       </div>
                       <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
@@ -728,9 +847,9 @@ function ProfilePage() {
         <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Payment Details
         </h3>
- <div className="apple-inset-group">
- <div className="flex items-center gap-3 p-4 bg-transparent">
- <div className="w-9 h-9 rounded-xl bg-secondary text-muted-foreground flex items-center justify-center shrink-0">
+        <div className="apple-inset-group">
+          <div className="flex items-center gap-3 p-4 bg-transparent">
+            <div className="w-9 h-9 rounded-xl bg-secondary text-muted-foreground flex items-center justify-center shrink-0">
               <CreditCard className="w-4 h-4 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
@@ -740,7 +859,7 @@ function ProfilePage() {
               </p>
             </div>
           </div>
- <div className="flex items-center gap-3 p-4 bg-transparent">
+          <div className="flex items-center gap-3 p-4 bg-transparent">
             <div className="w-9 h-9 rounded-xl bg-secondary text-muted-foreground flex items-center justify-center shrink-0">
               <Mail className="w-4 h-4 stroke-[2.2]" />
             </div>
@@ -757,7 +876,7 @@ function ProfilePage() {
         <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Account
         </h3>
- <div className="apple-inset-group">
+        <div className="apple-inset-group">
           <button
             type="button"
             className="flex w-full items-center justify-between p-3.5 text-left transition-colors hover:bg-secondary active:scale-[0.99] group"
@@ -804,7 +923,7 @@ function ProfilePage() {
           <AlertDialogTrigger asChild>
             <button
               type="button"
- className="w-full h-12 rounded-2xl border border-destructive/20 bg-destructive/10 hover:bg-destructive/20 text-destructive font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+              className="w-full h-12 rounded-2xl border border-destructive/20 bg-destructive/10 hover:bg-destructive/20 text-destructive font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
             >
               <LogOut className="h-4 w-4" /> Sign Out
             </button>
@@ -844,7 +963,7 @@ function ProfilePage() {
 
       {/* Edit Profile Dialog */}
       <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
- <DialogContent className="max-w-md rounded-3xl overflow-hidden border-border p-0 gap-0">
+        <DialogContent className="max-w-md rounded-3xl overflow-hidden border-border p-0 gap-0">
           <DialogHeader className="px-6 py-4 border-b border-border shrink-0">
             <DialogTitle className="font-display font-bold text-lg text-foreground">
               Edit Profile

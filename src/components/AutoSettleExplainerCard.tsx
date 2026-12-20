@@ -64,21 +64,26 @@ export function AutoSettleExplainerCard({
           </span>
         </div>
 
-        <div className="flex items-center justify-center gap-2 rounded-xl border border-border bg-[var(--surface-tint)] px-3 py-2 text-xs">
-          <span className="font-semibold truncate">{best.debtorName}</span>
+        <div className="flex min-w-0 items-center justify-center gap-2 rounded-xl border border-border bg-[var(--surface-tint)] px-3 py-2 text-xs">
+          <span className="min-w-0 flex-1 break-words text-right font-semibold leading-snug">
+            {best.debtorName}
+          </span>
           <ArrowRight size={13} className="shrink-0 text-primary" />
           <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground tabular-nums">
             {formatCurrency(best.transferAmount)}
           </span>
           <ArrowRight size={13} className="shrink-0 text-primary" />
-          <span className="font-semibold truncate">{best.creditorName}</span>
+          <span className="min-w-0 flex-1 break-words font-semibold leading-snug">
+            {best.creditorName}
+          </span>
         </div>
 
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           Have <span className="font-semibold text-foreground">{best.debtorName}</span> pay{" "}
           <span className="font-semibold text-foreground">{best.creditorName}</span>{" "}
           {formatCurrency(best.transferAmount)} directly
-          {best.groupName ? ` in ${best.groupName}` : ""}. Your debt to {best.creditorName} shrinks instantly.
+          {best.groupName ? ` in ${best.groupName}` : ""}. Your debt to {best.creditorName} shrinks
+          instantly.
         </p>
 
         {onTransferClick && best.creditorId && (
@@ -119,7 +124,8 @@ export function AutoSettleExplainerCard({
     <div className="glass-panel p-3.5 text-xs leading-relaxed text-muted-foreground">
       <span className="font-semibold text-warning">Direct settlement:</span> No pass-through chain
       available right now. Paying <span className="font-semibold text-foreground">{top.name}</span>{" "}
-      (<span className="tabular-nums">{formatCurrency(top.amount)}</span>) clears your largest balance first.
+      (<span className="tabular-nums">{formatCurrency(top.amount)}</span>) clears your largest
+      balance first.
     </div>
   );
 }

@@ -10,7 +10,14 @@ import {
   DrawerTitle,
   DrawerFooter,
 } from "@/components/ui/drawer";
-import { getMyGroups, getGroupExpenses, getGroupDebtTransfers, getSplitsForGroup, getProfilesByIds, isSettlementExpense } from "@/lib/api";
+import {
+  getMyGroups,
+  getGroupExpenses,
+  getGroupDebtTransfers,
+  getSplitsForGroup,
+  getProfilesByIds,
+  isSettlementExpense,
+} from "@/lib/api";
 import type { DebtTransfer, Expense, ExpenseSplit } from "@/lib/app-types";
 import { computePairwiseLedger } from "@/lib/ledger";
 import { QrPayDialog } from "@/components/QrPayDialog";
@@ -18,12 +25,7 @@ import { PaidDialog } from "@/components/PaidDialog";
 
 function getExpenseIcon(description: string): string {
   const desc = description.toLowerCase();
-  if (
-    isSettlementExpense(desc) ||
-    desc.includes("upi") ||
-    desc.includes("cash")
-  )
-    return "💸";
+  if (isSettlementExpense(desc) || desc.includes("upi") || desc.includes("cash")) return "💸";
   if (
     desc.includes("pizza") ||
     desc.includes("food") ||
@@ -148,7 +150,12 @@ export function ExpenseBreakdownSheet({
     },
   });
 
-  const { allExpenses = [], allDebtTransfers = [], splitsByExpense = {}, profileMap = new Map() } = data ?? {};
+  const {
+    allExpenses = [],
+    allDebtTransfers = [],
+    splitsByExpense = {},
+    profileMap = new Map(),
+  } = data ?? {};
 
   // Compute the running pairwise ledger since last full settlement (newest first)
   const ledger = computePairwiseLedger(
@@ -165,7 +172,7 @@ export function ExpenseBreakdownSheet({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-w-md mx-auto max-h-[88vh] rounded-t-[28px] overflow-hidden flex flex-col p-0 bg-card">
+      <DrawerContent className="mx-auto flex max-h-[90dvh] max-w-md flex-col overflow-hidden rounded-t-[28px] bg-card p-0">
         {/* Header Pinned At Top */}
         <DrawerHeader className="px-6 pt-5 pb-4 text-left border-b border-border shrink-0">
           <div className="flex items-center justify-between gap-3 w-full">
@@ -344,7 +351,9 @@ export function ExpenseBreakdownSheet({
         <DrawerFooter className="border-t border-border px-5 py-3.5 bg-secondary shrink-0">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="bg-card p-2.5 rounded-2xl border border-border shadow-2xs">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Expenses</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Expenses
+              </p>
               <p className="text-sm sm:text-base font-bold font-display text-foreground mt-0.5">
                 {expensesCount}
               </p>

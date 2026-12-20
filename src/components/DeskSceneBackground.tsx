@@ -16,7 +16,8 @@ export function DeskSceneBackground() {
   useEffect(() => {
     setMounted(true);
     const root = document.documentElement;
-    prevThemeRef.current = root.dataset.theme ?? (root.classList.contains("dark") ? "dark" : "light");
+    prevThemeRef.current =
+      root.dataset.theme ?? (root.classList.contains("dark") ? "dark" : "light");
 
     const isReduced = () =>
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
@@ -43,10 +44,13 @@ export function DeskSceneBackground() {
       void root.offsetWidth;
       root.dataset.lampTransition = next === "dark" ? "on" : "off";
 
-      timerRef.current = window.setTimeout(() => {
-        delete root.dataset.lampTransition;
-        timerRef.current = null;
-      }, next === "dark" ? 950 : 720);
+      timerRef.current = window.setTimeout(
+        () => {
+          delete root.dataset.lampTransition;
+          timerRef.current = null;
+        },
+        next === "dark" ? 950 : 720,
+      );
     });
 
     observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
@@ -63,12 +67,7 @@ export function DeskSceneBackground() {
   return (
     <div className="desk-scene" aria-hidden="true">
       {/* Real Night photograph (lamp ON) */}
-      <img
-        src="/desk-night.webp"
-        alt=""
-        decoding="async"
-        className="desk-photo desk-photo-night"
-      />
+      <img src="/desk-night.webp" alt="" decoding="async" className="desk-photo desk-photo-night" />
       {/* Soft moody night vignette to keep dark glassmorphism crisp */}
       <div className="desk-night-wash" />
       {/* Real optical bulb bloom + volumetric light cone aligned to lamp across breakpoints */}
@@ -76,12 +75,7 @@ export function DeskSceneBackground() {
       <div className="desk-lamp-spill" />
 
       {/* Real Day photograph (lamp OFF) */}
-      <img
-        src="/desk-day.webp"
-        alt=""
-        decoding="async"
-        className="desk-photo desk-photo-day"
-      />
+      <img src="/desk-day.webp" alt="" decoding="async" className="desk-photo desk-photo-day" />
       {/* Soft ivory daylight glaze so light-mode typography stays crisp */}
       <div className="desk-day-wash" />
     </div>

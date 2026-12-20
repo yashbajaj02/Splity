@@ -9,7 +9,11 @@ export function CountUpCurrency({ amount, duration = 800 }: { amount: number; du
   useEffect(() => {
     const target = Number.isFinite(amount) ? amount : 0;
 
-    if (prefersReducedMotion || document.documentElement.classList.contains("reduce-motion") || target === 0) {
+    if (
+      prefersReducedMotion ||
+      document.documentElement.classList.contains("reduce-motion") ||
+      target === 0
+    ) {
       setDisplayAmount(target);
       return;
     }

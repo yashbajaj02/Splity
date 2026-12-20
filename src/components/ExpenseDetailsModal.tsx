@@ -305,7 +305,10 @@ export function ExpenseDetailsModal({
                 <div className="flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card">
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar className="h-9 w-9 shrink-0 shadow-2xs">
-                      <AvatarImage src={profileMap.get(expense.paid_by)?.avatar_url || undefined} alt={paidByName} />
+                      <AvatarImage
+                        src={profileMap.get(expense.paid_by)?.avatar_url || undefined}
+                        alt={paidByName}
+                      />
                       <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs uppercase">
                         {getInitials(paidByName, "U")}
                       </AvatarFallback>
@@ -380,7 +383,10 @@ export function ExpenseDetailsModal({
                           <div className="hidden sm:grid sm:grid-cols-3 sm:gap-4 sm:items-center">
                             <div className="flex items-center gap-3 min-w-0">
                               <Avatar className="h-8 w-8 shrink-0 shadow-2xs">
-                                <AvatarImage src={memberProfile?.avatar_url || undefined} alt={memberName} />
+                                <AvatarImage
+                                  src={memberProfile?.avatar_url || undefined}
+                                  alt={memberName}
+                                />
                                 <AvatarFallback
                                   className={`text-xs font-bold uppercase ${isMe ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
                                 >
@@ -435,7 +441,10 @@ export function ExpenseDetailsModal({
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-3 min-w-0">
                                 <Avatar className="h-8 w-8 shrink-0 shadow-2xs">
-                                  <AvatarImage src={memberProfile?.avatar_url || undefined} alt={memberName} />
+                                  <AvatarImage
+                                    src={memberProfile?.avatar_url || undefined}
+                                    alt={memberName}
+                                  />
                                   <AvatarFallback
                                     className={`text-xs font-bold uppercase ${isMe ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
                                   >

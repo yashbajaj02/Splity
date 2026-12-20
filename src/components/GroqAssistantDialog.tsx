@@ -48,7 +48,10 @@ const QUICK_PROMPTS = [
   "Who owes me and what's the best settle plan?",
 ];
 
-const LOCAL_TOOL_PREVIEWS: { id: "get_spending_summary" | "get_balance_overview" | "suggest_settlement_plan"; label: string }[] = [
+const LOCAL_TOOL_PREVIEWS: {
+  id: "get_spending_summary" | "get_balance_overview" | "suggest_settlement_plan";
+  label: string;
+}[] = [
   { id: "get_spending_summary", label: "Spend summary" },
   { id: "get_balance_overview", label: "Balance overview" },
   { id: "suggest_settlement_plan", label: "Settlement plan" },
@@ -244,7 +247,17 @@ export function GroqAssistantDialog({
         createdAt: n.created_at,
       })),
     };
-  }, [groupsQuery.data, settleQuery.data, expensesQuery.data, profileQuery.data, friendsQuery.data, notifQuery.data, peopleQuery.data, splitsQuery.data, userId]);
+  }, [
+    groupsQuery.data,
+    settleQuery.data,
+    expensesQuery.data,
+    profileQuery.data,
+    friendsQuery.data,
+    notifQuery.data,
+    peopleQuery.data,
+    splitsQuery.data,
+    userId,
+  ]);
 
   useEffect(() => {
     if (!open) setInput("");
@@ -278,7 +291,9 @@ export function GroqAssistantDialog({
           {
             id: `e-${Date.now()}`,
             role: "assistant",
-            content: data.setupHint ? `${data.error}\n${data.setupHint}` : data.error || "Request failed.",
+            content: data.setupHint
+              ? `${data.error}\n${data.setupHint}`
+              : data.error || "Request failed.",
             isError: true,
           },
         ]);
@@ -313,19 +328,31 @@ export function GroqAssistantDialog({
     toolName: "get_spending_summary" | "get_balance_overview" | "suggest_settlement_plan",
     label: string,
   ) => {
-    const result = executeGroqTool(toolName, {}, context) as Record<string, any>;
+    const result = executeGroqTool(toolName, {}, context) as Record<string, unknown>;
     let summary = "";
     if (toolName === "get_spending_summary") {
-      const cats = (result.categories ?? [])
-        .map((c: { category: string; amount: number }) => `${c.category}: ${formatCurrency(c.amount)}`)
+      const categories = Array.isArray(result.categories)
+        ? result.categories.filter(
+            (category): category is { category: string; amount: number } =>
+              typeof category === "object" &&
+              category !== null &&
+              typeof (category as { category?: unknown }).category === "string" &&
+              typeof (category as { amount?: unknown }).amount === "number",
+          )
+        : [];
+      const cats = categories
+        .map((category) => `${category.category}: ${formatCurrency(category.amount)}`)
         .join(" · ");
-      summary = `Real spending (last ${result.days} days): ${formatCurrency(result.total)} across ${result.expenseCount} expense(s).${cats ? `\nTop categories: ${cats}` : ""}`;
+      summary = `Real spending (last ${Number(result.days ?? 0)} days): ${formatCurrency(Number(result.total ?? 0))} across ${Number(result.expenseCount ?? 0)} expense(s).${cats ? `\nTop categories: ${cats}` : ""}`;
     } else if (toolName === "get_balance_overview") {
-      summary = `You owe: ${formatCurrency(result.totalOwe)} · Owed to you: ${formatCurrency(result.totalOwed)} · Net: ${result.net >= 0 ? "+" : "−"}${formatCurrency(Math.abs(result.net))}`;
+      const net = Number(result.net ?? 0);
+      summary = `You owe: ${formatCurrency(Number(result.totalOwe ?? 0))} · Owed to you: ${formatCurrency(Number(result.totalOwed ?? 0))} · Net: ${net >= 0 ? "+" : "−"}${formatCurrency(Math.abs(net))}`;
     } else {
-      const direct = (result.directPayments ?? []).length;
-      const reminders = (result.reminders ?? []).length;
-      const transfers = (result.autoSettleCandidates ?? []).length;
+      const direct = Array.isArray(result.directPayments) ? result.directPayments.length : 0;
+      const reminders = Array.isArray(result.reminders) ? result.reminders.length : 0;
+      const transfers = Array.isArray(result.autoSettleCandidates)
+        ? result.autoSettleCandidates.length
+        : 0;
       summary = `Plan: ${direct} direct payment(s), ${reminders} reminder(s), ${transfers} Auto Settle candidate(s).\n${result.note}`;
     }
     setMessages((prev) => [
@@ -364,7 +391,9 @@ export function GroqAssistantDialog({
                 <AlertCircle size={14} /> Server key not configured yet
               </p>
               <p className="text-muted-foreground">
-                Add this to <code className="text-foreground">Splity/.env</code> (server-only, never prefix with <code className="text-foreground">VITE_</code>), then restart the dev server:
+                Add this to <code className="text-foreground">Splity/.env</code> (server-only, never
+                prefix with <code className="text-foreground">VITE_</code>), then restart the dev
+                server:
               </p>
               <pre className="rounded-xl bg-background/70 border border-border px-3 py-2 text-[11px] font-mono text-foreground overflow-x-auto">
                 GROQ_API_KEY=gsk_your_key_here{"\n"}GROQ_MODEL=openai/gpt-oss-120b
@@ -470,7 +499,11 @@ export function GroqAssistantDialog({
             name="groq-prompt"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={configured ? "Ask about spending, balances, or drafts…" : "Set GROQ_API_KEY in .env to enable chat"}
+            placeholder={
+              configured
+                ? "Ask about spending, balances, or drafts…"
+                : "Set GROQ_API_KEY in .env to enable chat"
+            }
             disabled={!configured || sending}
             className="min-w-0 flex-1 rounded-full border border-border bg-[var(--surface-tint)] px-4 py-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary/50 disabled:opacity-60"
           />

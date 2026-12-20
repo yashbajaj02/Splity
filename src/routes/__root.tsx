@@ -41,9 +41,18 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: any; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   if (import.meta.env.DEV) console.error(error);
   const router = useRouter();
+  const errorRecord =
+    error && typeof error === "object"
+      ? (error as { message?: unknown; stack?: unknown })
+      : undefined;
+  const message =
+    typeof errorRecord?.message === "string"
+      ? errorRecord.message
+      : String(error ?? "Unknown error");
+  const stack = typeof errorRecord?.stack === "string" ? errorRecord.stack : undefined;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -54,11 +63,11 @@ function ErrorComponent({ error, reset }: { error: any; reset: () => void }) {
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
-        {error && (
+        {error !== undefined && error !== null && (
           <pre className="mt-3 p-3 bg-red-50 text-red-600 rounded-xl text-xs overflow-x-auto text-left font-mono">
-            {error.message || String(error)}
+            {message}
             {"\n"}
-            {error.stack}
+            {stack}
           </pre>
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -130,7 +139,9 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{
           var p=localStorage.getItem('splity-theme');
           var dark=p==='dark'||(p!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.dataset.theme=dark?'dark':'light';
@@ -146,7 +157,9 @@ function RootShell({ children }: { children: ReactNode }) {
           document.documentElement.dataset.ambient=res==='full'?'on':'off';
           document.documentElement.classList.toggle('reduce-motion',res==='lite');
           if(res==='lite'){document.documentElement.setAttribute('data-reduce-motion','true');}
-        }catch(e){}})();` }} />
+        }catch(e){}})();`,
+          }}
+        />
         <HeadContent />
       </head>
       <body>
@@ -194,8 +207,8 @@ function RootComponent() {
       <main className="mx-auto max-w-lg px-6 py-16">
         <h1 className="font-display text-xl font-bold">Supabase configuration required</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your local environment
-          or deployment settings, then restart or rebuild the app.
+          Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your local environment or
+          deployment settings, then restart or rebuild the app.
         </p>
       </main>
     );
@@ -204,7 +217,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MotionConfig reducedMotion={resolvedMotion === "lite" ? "always" : "user"}><DeskSceneBackground /><AmbientEffects /><Outlet /></MotionConfig>
+        <MotionConfig reducedMotion={resolvedMotion === "lite" ? "always" : "user"}>
+          <DeskSceneBackground />
+          <AmbientEffects />
+          <Outlet />
+        </MotionConfig>
         <Toaster position="top-center" richColors />
       </AuthProvider>
     </QueryClientProvider>
