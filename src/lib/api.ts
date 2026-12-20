@@ -394,15 +394,22 @@ export async function getGroupExpenses(groupId: string): Promise<Expense[]> {
 export async function getAllMyExpenses(userId: string): Promise<Expense[]> {
   const cacheKey = `all_my_expenses:${userId}`;
   try {
-    const { data, error } = await supabase
-      .from("expenses")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    const expenses = (data ?? []).map((e) => ({
+    const pageSize = 1000;
+    const allRows: ApiRecord[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
+        .from("expenses")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = (data ?? []) as ApiRecord[];
+      allRows.push(...page);
+      if (page.length < pageSize) break;
+    }
+    const expenses = allRows.map((e) => ({
       ...e,
-      description: getCleanExpenseDescription(e.description),
+      description: getCleanExpenseDescription(String(e.description ?? "")),
     })) as Expense[];
     setCachedData(cacheKey, expenses).catch(() => {});
     return expenses;

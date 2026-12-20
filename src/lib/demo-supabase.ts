@@ -134,6 +134,8 @@ class DemoQuery {
   private values: Row | Row[] = {};
   private ordering?: { key: string; ascending: boolean };
   private count?: number;
+  private rangeStart?: number;
+  private rangeEnd?: number;
   private singleResult = false;
   private selection = "*";
 
@@ -182,6 +184,11 @@ class DemoQuery {
   }
   limit(count: number) {
     this.count = count;
+    return this;
+  }
+  range(from: number, to: number) {
+    this.rangeStart = Math.max(0, from);
+    this.rangeEnd = Math.max(this.rangeStart, to);
     return this;
   }
   single() {
@@ -250,6 +257,9 @@ class DemoQuery {
       );
     }
     if (this.count !== undefined) result = result.slice(0, this.count);
+    if (this.rangeStart !== undefined) {
+      result = result.slice(this.rangeStart, (this.rangeEnd ?? result.length - 1) + 1);
+    }
     result = result.map((row) => {
       if (this.table === "expense_splits" && this.selection.includes("expenses!")) {
         return { ...row, expenses: db.expenses.find((e) => e.id === row.expense_id) };

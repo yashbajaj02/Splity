@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles, Send, Loader2, Wrench, AlertCircle } from "lucide-react";
+import { Sparkles, Send, Loader2, AlertCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -315,7 +315,7 @@ export function GroqAssistantDialog({
         {
           id: `e-${Date.now()}`,
           role: "assistant",
-          content: err instanceof Error ? err.message : "Could not reach /api/groq.",
+          content: err instanceof Error ? err.message : "Could not reach the AI service.",
           isError: true,
         },
       ]);
@@ -377,11 +377,9 @@ export function GroqAssistantDialog({
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/15 text-primary">
               <Sparkles size={16} />
             </span>
-            Groq Assistant
+            Ask AI
           </DialogTitle>
-          <DialogDescription>
-            Read-only expense insights &amp; tool calling using your real SplityPay data.
-          </DialogDescription>
+          <DialogDescription>Ask about your spending, balances, and settlements.</DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3">
@@ -403,7 +401,7 @@ export function GroqAssistantDialog({
 
           <div className="space-y-1.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Deterministic tools (work offline too)
+              Quick insights
             </p>
             <div className="flex flex-wrap gap-1.5">
               {LOCAL_TOOL_PREVIEWS.map((tool) => (
@@ -413,7 +411,6 @@ export function GroqAssistantDialog({
                   onClick={() => runLocalTool(tool.id, tool.label)}
                   className="glass-pill inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold hover:bg-[var(--surface-hover)]"
                 >
-                  <Wrench size={12} className="text-primary" />
                   {tool.label}
                 </button>
               ))}
@@ -424,7 +421,7 @@ export function GroqAssistantDialog({
             <div className="space-y-2 pt-2">
               <p className="text-xs text-muted-foreground">
                 {configured
-                  ? `Connected to ${statusQuery.data?.model ?? "Groq"}${splitsQuery.isPending && groupIds.length > 0 ? " · syncing splits…" : ""}. Try asking:`
+                  ? `AI is ready${splitsQuery.isPending && groupIds.length > 0 ? " · syncing splits…" : ""}. Try asking:`
                   : "Once GROQ_API_KEY is set, try asking:"}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -455,23 +452,6 @@ export function GroqAssistantDialog({
                     : "mr-2 border border-border bg-[var(--surface-tint)] text-foreground",
               )}
             >
-              {((msg.toolsUsed && msg.toolsUsed.length > 0) || (msg.sourcesCount ?? 0) > 0) && (
-                <div className="mb-2 flex flex-wrap gap-1">
-                  {(msg.sourcesCount ?? 0) > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                      <Sparkles size={10} /> RAG · {msg.sourcesCount} sources
-                    </span>
-                  )}
-                  {(msg.toolsUsed ?? []).map((t, i) => (
-                    <span
-                      key={`${t.name}-${i}`}
-                      className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary"
-                    >
-                      <Wrench size={10} /> {t.name}
-                    </span>
-                  ))}
-                </div>
-              )}
               {msg.role === "assistant" && !msg.isError ? (
                 <AssistantMarkdown content={msg.content} />
               ) : (
@@ -482,7 +462,7 @@ export function GroqAssistantDialog({
 
           {sending && (
             <div className="mr-6 inline-flex items-center gap-2 rounded-2xl border border-border bg-[var(--surface-tint)] px-3.5 py-2 text-xs text-muted-foreground">
-              <Loader2 size={13} className="animate-spin text-primary" /> Thinking with Groq tools…
+              <Loader2 size={13} className="animate-spin text-primary" /> Thinking…
             </div>
           )}
         </div>
@@ -502,7 +482,7 @@ export function GroqAssistantDialog({
             placeholder={
               configured
                 ? "Ask about spending, balances, or drafts…"
-                : "Set GROQ_API_KEY in .env to enable chat"
+                : "Set the server AI key in .env to enable chat"
             }
             disabled={!configured || sending}
             className="min-w-0 flex-1 rounded-full border border-border bg-[var(--surface-tint)] px-4 py-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary/50 disabled:opacity-60"

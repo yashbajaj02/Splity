@@ -110,7 +110,7 @@ async function handleQuickFillRequest(
       {
         configured: true,
         model,
-        error: `Groq API error (${upstream.status}): ${responseText.slice(0, 240)}`,
+        error: `AI service error (${upstream.status}): ${responseText.slice(0, 240)}`,
       },
       upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
     );
@@ -125,7 +125,7 @@ async function handleQuickFillRequest(
       {
         configured: true,
         model,
-        error: "Groq did not return a quick-fill JSON draft.",
+        error: "AI did not return a quick-fill JSON draft.",
       },
       502,
     );
@@ -143,7 +143,7 @@ async function handleQuickFillRequest(
       {
         configured: true,
         model,
-        error: `Groq returned invalid quick-fill JSON: ${content.slice(0, 240)}`,
+        error: `AI returned invalid quick-fill JSON: ${content.slice(0, 240)}`,
       },
       502,
     );
@@ -178,7 +178,7 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
       {
         configured: false,
         model,
-        error: "Groq API key is not configured on the server.",
+        error: "The server AI key is not configured.",
         setupHint: SETUP_HINT,
       },
       503,
@@ -219,7 +219,7 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
         {
           configured: true,
           model,
-          error: error instanceof Error ? error.message : "Failed to parse the expense with Groq.",
+          error: error instanceof Error ? error.message : "Failed to parse the expense with AI.",
         },
         502,
       );
@@ -247,6 +247,7 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
         "Call rag_search, search_expenses, compare_groups, get_spending_summary, get_balance_overview, suggest_settlement_plan, or parse_expense_draft whenever you need exact filtering, comparisons, or verification.",
         "Format INR amounts with the ₹ symbol and en-IN comma grouping.",
         "Keep answers concise and readable using clean Markdown (short bold headings, bullet points, or compact Markdown tables without extra space padding).",
+        "Do not output HTML tags such as <br>, <br/>, or <br /> inside Markdown. Keep each table cell to one value; put Top categories in bullet lines or separate table rows instead of line breaks inside a cell. Make sure every Metric and Value cell contains its complete value.",
         "STRICT GROUNDING: Never invent numbers, dates, timestamps, names, forecasts, or banking data not present in <retrieved_context> or tool results. If something is missing, say so plainly.",
         "Never claim you saved an expense or sent a payment — all writes require explicit user confirmation inside SplityPay.",
         `\n<retrieved_context>\n${ragBlock}\n</retrieved_context>`,
@@ -284,7 +285,7 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
           {
             configured: true,
             model,
-            error: `Groq API error (${upstream.status}): ${text.slice(0, 240)}`,
+            error: `AI service error (${upstream.status}): ${text.slice(0, 240)}`,
           },
           upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
         );
@@ -295,7 +296,7 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
       };
       const message = data.choices?.[0]?.message;
       if (!message) {
-        return json({ configured: true, model, error: "Empty response from Groq." }, 502);
+        return json({ configured: true, model, error: "Empty response from AI." }, 502);
       }
 
       conversation.push(message);
@@ -349,7 +350,7 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
         {
           configured: true,
           model,
-          error: `Groq API error (${finalRes.status}): ${text.slice(0, 240)}`,
+          error: `AI service error (${finalRes.status}): ${text.slice(0, 240)}`,
         },
         502,
       );
@@ -371,7 +372,7 @@ export async function handleGroqRequest(request: Request): Promise<Response> {
       {
         configured: true,
         model,
-        error: err instanceof Error ? err.message : "Failed to reach Groq API.",
+        error: err instanceof Error ? err.message : "Failed to reach the AI service.",
       },
       502,
     );

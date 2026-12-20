@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ReceiptText } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, ReceiptText } from "lucide-react";
 import {
   CATEGORY_CONFIG,
   getExpenseCategory,
@@ -8,8 +8,17 @@ import {
 } from "@/components/CategoryIcon";
 import { getCleanExpenseDescription } from "@/lib/api";
 import type { Expense } from "@/lib/app-types";
+import type { ExpenseSplit } from "@/lib/app-types";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/currency";
+import {
+  calculatePersonalMonthlyShare,
+  formatCalendarMonth,
+  getCalendarMonthBounds,
+  getCalendarMonthKey,
+  shiftCalendarMonth,
+  type MonthlyShareExpense,
+} from "@/lib/monthly-share";
 
 const ExpenseDetails = lazy(() =>
   import("@/components/ActivityExpenseDetailsModal").then((m) => ({
@@ -20,32 +29,27 @@ const ExpenseDetails = lazy(() =>
 type LoadState = "loading" | "error" | "ready";
 const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
 
-function getSpendingSummary(expenses: Expense[]) {
-  const end = new Date();
-  end.setHours(0, 0, 0, 0);
-  end.setDate(end.getDate() + 1);
-  const starts = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(end);
-    date.setDate(date.getDate() - (6 - index) * 5);
-    return date;
+function getSpendingSummary(expenses: MonthlyShareExpense[], monthKey: string) {
+  const { start, end } = getCalendarMonthBounds(monthKey);
+  const daysInMonth = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+  const buckets = Array.from({ length: Math.ceil(daysInMonth / 7) }, (_, index) => {
+    const date = new Date(start.getFullYear(), start.getMonth(), 1 + index * 7);
+    const endDate = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      Math.min(daysInMonth + 1, 8 + index * 7),
+    );
+    return { date, endDate, amount: 0 };
   });
-  const buckets = starts.map((date) => ({ date, amount: 0 }));
   const categories = new Map<ExpenseCategory, number>();
   let total = 0;
   for (const expense of expenses) {
     const date = new Date(expense.created_at);
-    const amount = Number(expense.amount);
-    if (
-      Number.isNaN(date.getTime()) ||
-      date < starts[0] ||
-      date >= end ||
-      !Number.isFinite(amount) ||
-      amount <= 0
-    )
+    const amount = Number(expense.personalShare);
+    if (Number.isNaN(date.getTime()) || date < start || date >= end || !Number.isFinite(amount)) {
       continue;
-    const index = starts.findIndex(
-      (start, i) => date >= start && (i === starts.length - 1 || date < starts[i + 1]),
-    );
+    }
+    const index = Math.min(buckets.length - 1, Math.floor((date.getDate() - 1) / 7));
     if (index < 0) continue;
     buckets[index].amount += amount;
     total += amount;
@@ -62,31 +66,74 @@ function getSpendingSummary(expenses: Expense[]) {
 
 export function SpendingCard({
   expenses,
+  splits,
+  userId,
   state,
   retry,
 }: {
   expenses: Expense[];
+  splits: ExpenseSplit[];
+  userId: string;
   state: LoadState;
   retry: () => void;
 }) {
-  const summary = useMemo(() => getSpendingSummary(expenses), [expenses]);
+  const [monthKey, setMonthKey] = useState(() => getCalendarMonthKey());
+  const monthLabel = formatCalendarMonth(monthKey);
+  const currentMonthKey = getCalendarMonthKey();
+  const personalExpenses = useMemo(
+    () => calculatePersonalMonthlyShare(expenses, splits, userId, monthKey),
+    [expenses, monthKey, splits, userId],
+  );
+  const summary = useMemo(
+    () => getSpendingSummary(personalExpenses, monthKey),
+    [monthKey, personalExpenses],
+  );
   const [selected, setSelected] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const active = hovered ?? selected;
   const activeBucket = active === null ? undefined : summary.buckets[active];
-  const rangeEnd = activeBucket ? new Date(activeBucket.date) : null;
-  if (rangeEnd) rangeEnd.setDate(rangeEnd.getDate() + 4);
+  const previousMonth = () => {
+    setMonthKey((current) => shiftCalendarMonth(current, -1));
+    setSelected(null);
+    setHovered(null);
+  };
+  const nextMonth = () => {
+    setMonthKey((current) => shiftCalendarMonth(current, 1));
+    setSelected(null);
+    setHovered(null);
+  };
   return (
     <section
       className="glass-panel motion-surface dashboard-insight-card"
       aria-label="Group spending"
     >
       <div className="insight-heading">
-        <div>
+        <div className="min-w-0">
           <h2>Group spending</h2>
-          <p>Last 30 days</p>
+          <p>My share · {monthLabel}</p>
         </div>
-        <span className="insight-badge">Group totals</span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="insight-badge">My share</span>
+          <button
+            type="button"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-[var(--surface-tint)] hover:text-foreground"
+            onClick={previousMonth}
+            aria-label="View previous month"
+            title="View previous month"
+          >
+            <ChevronLeft size={15} />
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-[var(--surface-tint)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
+            onClick={nextMonth}
+            disabled={monthKey >= currentMonthKey}
+            aria-label="View next month"
+            title="View next month"
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
       </div>
       {state === "loading" ? (
         <p className="insight-empty">Loading spending…</p>
@@ -102,71 +149,76 @@ export function SpendingCard({
           <p className="insight-total whitespace-nowrap tabular-nums">
             {formatCurrency(summary.total)}
           </p>
-          <div
-            className="spending-chart"
-            role="group"
-            aria-label="Spending in five-day periods"
-            onPointerLeave={() => setHovered(null)}
-          >
-            {summary.buckets.map((bucket, index) => (
-              <button
-                type="button"
-                className="spending-column"
-                key={bucket.date.toISOString()}
-                aria-label={`Five days from ${shortDate.format(bucket.date)}: ${formatCurrency(bucket.amount)}`}
-                aria-pressed={selected === index}
-                onPointerEnter={(e) => {
-                  if (e.pointerType === "mouse") setHovered(index);
-                }}
-                onFocus={() => setHovered(index)}
-                onBlur={() => setHovered(null)}
-                onClick={() => setSelected((previous) => (previous === index ? null : index))}
-              >
-                <span
-                  className="spending-bar"
-                  style={{
-                    height: `${summary.peak ? (bucket.amount / summary.peak) * 100 : 0}%`,
-                    animationDelay: `${index * 45}ms`,
-                  }}
-                />
-              </button>
-            ))}
-          </div>
-          <div className="chart-range">
-            {activeBucket && rangeEnd ? (
-              <>
-                <span>
-                  {shortDate.format(activeBucket.date)} – {shortDate.format(rangeEnd)}
-                </span>
-                <span className="whitespace-nowrap font-semibold text-foreground">
-                  {formatCurrency(activeBucket.amount)}
-                </span>
-              </>
-            ) : (
-              <>
-                <span>{shortDate.format(summary.buckets[0].date)}</span>
-                <span>Today</span>
-              </>
-            )}
-          </div>
-          {summary.categories.length > 0 ? (
-            <div className="category-legend">
-              {summary.categories.map(([category, amount]) => (
-                <div key={category} className="category-legend-row">
-                  <span className="category-dot" data-category={category} />
-                  <span className="min-w-0 flex-1">{CATEGORY_CONFIG[category].label}</span>
-                  <span className="whitespace-nowrap font-semibold tabular-nums">
-                    {formatCurrency(amount)}
-                  </span>
-                </div>
-              ))}
-            </div>
+          {summary.total <= 0 ? (
+            <p className="insight-empty">No personal share in {monthLabel}.</p>
           ) : (
-            <p className="insight-empty">No group expenses in this period.</p>
+            <>
+              <div
+                className="spending-chart"
+                role="group"
+                aria-label={`My share by calendar week in ${monthLabel}`}
+                onPointerLeave={() => setHovered(null)}
+              >
+                {summary.buckets.map((bucket, index) => (
+                  <button
+                    type="button"
+                    className="spending-column"
+                    key={bucket.date.toISOString()}
+                    aria-label={`Week of ${shortDate.format(bucket.date)}: ${formatCurrency(bucket.amount)}`}
+                    aria-pressed={selected === index}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === "mouse") setHovered(index);
+                    }}
+                    onFocus={() => setHovered(index)}
+                    onBlur={() => setHovered(null)}
+                    onClick={() => setSelected((previous) => (previous === index ? null : index))}
+                  >
+                    <span
+                      className="spending-bar"
+                      style={{
+                        height: `${summary.peak ? (bucket.amount / summary.peak) * 100 : 0}%`,
+                        animationDelay: `${index * 45}ms`,
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+              <div className="chart-range">
+                {activeBucket ? (
+                  <>
+                    <span>
+                      {shortDate.format(activeBucket.date)} –{" "}
+                      {shortDate.format(activeBucket.endDate)}
+                    </span>
+                    <span className="whitespace-nowrap font-semibold text-foreground tabular-nums">
+                      {formatCurrency(activeBucket.amount)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>{shortDate.format(summary.buckets[0].date)}</span>
+                    <span>
+                      {shortDate.format(summary.buckets.at(-1)?.endDate ?? summary.buckets[0].date)}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="category-legend">
+                {summary.categories.map(([category, amount]) => (
+                  <div key={category} className="category-legend-row">
+                    <span className="category-dot" data-category={category} />
+                    <span className="min-w-0 flex-1">{CATEGORY_CONFIG[category].label}</span>
+                    <span className="whitespace-nowrap font-semibold tabular-nums">
+                      {formatCurrency(amount)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="insight-note">
+                Personal share · categories inferred from descriptions.
+              </p>
+            </>
           )}
-          <p className="insight-note">
-            Group totals · up to 100 latest expenses. Categories inferred from descriptions.
-          </p>
         </>
       )}
     </section>

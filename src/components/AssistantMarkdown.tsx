@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-function renderInline(rawText: string, keyPrefix: string): ReactNode[] {
+function renderInlineSegment(rawText: string, keyPrefix: string): ReactNode[] {
   const ESC_STAR = "\u0000STAR\u0000";
   const text = rawText.replace(/\\\*/g, ESC_STAR).replace(/\\([_`~])/g, "$1");
   const nodes: ReactNode[] = [];
@@ -49,6 +49,14 @@ function renderInline(rawText: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
+function renderInline(rawText: string, keyPrefix: string): ReactNode[] {
+  const segments = rawText.split(/<br\s*\/?\s*>/gi);
+  return segments.flatMap((segment, index) => [
+    ...renderInlineSegment(segment, `${keyPrefix}-${index}`),
+    ...(index < segments.length - 1 ? [<br key={`${keyPrefix}-br-${index}`} />] : []),
+  ]);
+}
+
 function isTableSeparator(line: string): boolean {
   const trimmed = line.trim();
   return /^\|?[\s:-]+\|[\s|:-]+\|?$/.test(trimmed) && trimmed.includes("-");
@@ -61,13 +69,22 @@ function parseTableRow(line: string): string[] {
   return inner.split("|").map((cell) => cell.trim());
 }
 
+function normalizeTableRow(row: string[], columnCount: number): string[] {
+  if (row.length === columnCount) return row;
+  if (row.length < columnCount) {
+    return [...row, ...Array.from({ length: columnCount - row.length }, () => "")];
+  }
+
+  return [...row.slice(0, columnCount - 1), row.slice(columnCount - 1).join(" | ")];
+}
+
 function isNumericCell(value: string): boolean {
   const plain = value.replace(/[*_`]/g, "").trim();
   return /^[+\-−]?₹?\s*\d[\d,]*(?:\.\d+)?%?$/.test(plain);
 }
 
 /**
- * Safe, zero-dependency Markdown renderer for Groq assistant replies.
+ * Safe, zero-dependency Markdown renderer for AI assistant replies.
  * Uses pure React nodes (no dangerouslySetInnerHTML) with styled glass tables,
  * bold headings, lists, and tabular currency alignment.
  */
@@ -94,21 +111,25 @@ export function AssistantMarkdown({ content }: { content: string }) {
         i += 1;
       }
 
+      const normalizedRows = rows.map((row) => normalizeTableRow(row, headers.length));
+
       blocks.push(
         <div
           key={`tbl-${i}`}
-          className="my-2 overflow-x-auto rounded-xl border border-border bg-background/45"
+          className="my-2 overflow-hidden rounded-xl border border-border bg-background/45"
         >
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="w-full table-auto border-collapse break-words text-left text-xs">
             <thead>
               <tr className="border-b border-border bg-[var(--surface-tint)]">
                 {headers.map((h, ci) => {
-                  const right = rows.length > 0 && rows.every((r) => isNumericCell(r[ci] ?? ""));
+                  const right =
+                    normalizedRows.length > 0 &&
+                    normalizedRows.every((r) => isNumericCell(r[ci] ?? ""));
                   return (
                     <th
                       key={ci}
                       className={cn(
-                        "px-2.5 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap",
+                        "break-words px-2.5 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground",
                         right && "text-right",
                       )}
                     >
@@ -119,17 +140,17 @@ export function AssistantMarkdown({ content }: { content: string }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((row, ri) => (
+              {normalizedRows.map((row, ri) => (
                 <tr key={ri} className="hover:bg-[var(--surface-tint)]/60 transition-colors">
                   {headers.map((_, ci) => {
-                    const cell = row[ci] ?? "";
+                    const cell = row[ci]?.trim() || "—";
                     const right = isNumericCell(cell);
                     return (
                       <td
                         key={ci}
                         className={cn(
-                          "px-2.5 py-2 text-foreground whitespace-nowrap",
-                          right && "text-right font-semibold tabular-nums",
+                          "break-words px-2.5 py-2 text-foreground whitespace-normal",
+                          right && "text-right font-semibold tabular-nums whitespace-nowrap",
                         )}
                       >
                         {renderInline(cell, `td-${i}-${ri}-${ci}`)}

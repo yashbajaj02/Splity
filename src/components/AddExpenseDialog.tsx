@@ -345,11 +345,11 @@ export function AddExpenseDialog({
             }[];
           };
           if (!res.ok || data.error) {
-            fallbackReason = data.error || `Groq endpoint returned HTTP ${res.status}`;
+            fallbackReason = data.error || `AI service returned HTTP ${res.status}`;
           } else {
             const draft = data.toolsUsed?.find((t) => t.name === "parse_expense_draft")?.result;
             if (!draft) {
-              fallbackReason = "Groq did not return a parse_expense_draft result";
+              fallbackReason = "AI did not return an expense draft";
             } else {
               if (draft.description) {
                 const cleanedDescription = cleanExpenseDescription(
@@ -365,7 +365,7 @@ export function AddExpenseDialog({
               }
               if (draft.amount && Number(draft.amount) > 0) amount = String(draft.amount);
               if (draft.groupId && needsGroupPicker) setSelectedGroupId(draft.groupId);
-              sourceLabel = "Filled by Groq";
+              sourceLabel = "Filled by AI";
             }
           }
         }
@@ -391,7 +391,7 @@ export function AddExpenseDialog({
       });
       const amtNum = Number(amount) || 0;
       const saveLabel = items.length > 1 ? `Add ${items.length} expenses` : "Add expense";
-      const fallbackNote = fallbackReason ? ` Groq fallback reason: ${fallbackReason}.` : "";
+      const fallbackNote = fallbackReason ? ` AI fallback reason: ${fallbackReason}.` : "";
       setQuickStatus(
         `${sourceLabel} into Expense #1${amtNum > 0 ? ` (${formatCurrency(amtNum)})` : ""} — review & click "${saveLabel}" at the bottom to save.${fallbackNote}`,
       );
@@ -638,6 +638,7 @@ export function AddExpenseDialog({
       queryClient.invalidateQueries({
         queryKey: ["group-splits", activeGroupId],
       });
+      queryClient.invalidateQueries({ queryKey: ["all-group-splits", userId] });
       queryClient.invalidateQueries({ queryKey: ["settle", userId] });
       setOpen(false);
       resetForm();
