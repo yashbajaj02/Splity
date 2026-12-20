@@ -83,7 +83,6 @@ import { ExpenseDetailsSheet } from "@/components/ExpenseDetailsSheet";
 import { GroupChatPage } from "@/components/GroupChatPage";
 import { TransferDebtDialog } from "@/components/TransferDebtDialog";
 import { AutoSettleExplainerCard, type ChainCandidate } from "@/components/AutoSettleExplainerCard";
-import { GroupAnalyticsCard } from "@/components/GroupAnalyticsCard";
 import { AutoSettleTour } from "@/components/AutoSettleTour";
 import { MotionReveal } from "@/components/MotionReveal";
 import { AvatarPickerDialog, defaultGroupAvatar } from "@/components/AvatarPickerDialog";
@@ -868,11 +867,7 @@ function GroupDetail() {
           </div>
         </aside>
         <section className="space-y-4 xl:col-start-1 xl:row-start-1">
-          <GroupAnalyticsCard
-            expenses={filteredExpenses}
-            splits={splitsQuery.data ?? []}
-            nameOfDisplay={nameOfDisplay}
-          />
+          {/* Temporarily hidden; keep GroupAnalyticsCard.tsx available for later re-enabling. */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h2 className="font-display text-base font-bold text-foreground">Expenses</h2>
