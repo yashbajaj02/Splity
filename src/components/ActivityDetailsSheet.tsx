@@ -198,7 +198,7 @@ export function ActivityDetailsSheet({
             <div className="min-w-0 flex-1">
               <DrawerTitle className="font-display text-lg sm:text-xl font-bold truncate flex items-center gap-2">
                 {isPayment ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />
                 ) : (
                   <Receipt className="h-5 w-5 text-primary shrink-0" />
                 )}
@@ -243,7 +243,7 @@ export function ActivityDetailsSheet({
                       <div className="flex items-center gap-2 mt-1">
                         <Avatar className="h-6 w-6 shrink-0 shadow-2xs">
                           <AvatarImage src={item.payerAvatarUrl || undefined} alt={item.payerName} />
-                          <AvatarFallback className="bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                          <AvatarFallback className="bg-primary/10 text-primary font-bold text-[10px]">
                             {getInitials(item.payerName, "U")}
                           </AvatarFallback>
                         </Avatar>

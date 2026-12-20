@@ -11,14 +11,14 @@ export type ExpenseCategory =
 
 export const CATEGORY_CONFIG: Record<
   ExpenseCategory,
-  { icon: React.ElementType; bg: string; text: string; label: string }
+  { icon: React.ElementType; label: string }
 > = {
-  food:          { icon: Utensils,    bg: "bg-orange-100", text: "text-orange-600", label: "Food & Dining" },
-  utilities:     { icon: Zap,         bg: "bg-violet-100", text: "text-violet-600", label: "Utilities" },
-  shopping:      { icon: ShoppingBag, bg: "bg-pink-100",   text: "text-pink-600",   label: "Shopping" },
-  transport:     { icon: Car,         bg: "bg-sky-100",    text: "text-sky-600",    label: "Transport" },
-  entertainment: { icon: Film,        bg: "bg-purple-100", text: "text-purple-600", label: "Entertainment" },
-  other:         { icon: Package,     bg: "bg-gray-100",   text: "text-gray-500",   label: "Other" },
+  food:          { icon: Utensils,    label: "Food & Dining" },
+  utilities:     { icon: Zap,         label: "Utilities" },
+  shopping:      { icon: ShoppingBag, label: "Shopping" },
+  transport:     { icon: Car,         label: "Transport" },
+  entertainment: { icon: Film,        label: "Entertainment" },
+  other:         { icon: Package,     label: "Other" },
 };
 
 export function getExpenseCategory(description: string): ExpenseCategory {
@@ -84,8 +84,15 @@ export function CategoryIcon({ description, size = "md", className }: CategoryIc
   const sizeConf = SIZE_CONFIG[size];
   const Icon = config.icon;
   return (
-    <div className={cn("flex items-center justify-center shrink-0", sizeConf.container, config.bg, className)}>
-      <Icon className={cn("stroke-[2.2]", sizeConf.icon, config.text)} />
+    <div
+      data-category={category}
+      className={cn(
+        "category-icon-surface flex items-center justify-center shrink-0",
+        sizeConf.container,
+        className,
+      )}
+    >
+      <Icon className={cn("stroke-[2.2]", sizeConf.icon)} />
     </div>
   );
 }

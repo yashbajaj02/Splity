@@ -48,26 +48,26 @@ export function AutoSettleExampleCard({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "rounded-2xl bg-emerald-50/80 border border-emerald-200/70 p-3 space-y-2 text-[11px] text-slate-700",
+        "rounded-2xl bg-primary/10 border border-primary/20 p-3 space-y-2 text-[11px] text-foreground",
         className,
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-rose-600">You → Ram (₹20)</span>
-        <span className="text-slate-400">and</span>
-        <span className="font-semibold text-emerald-700">Prem → You (₹20)</span>
+        <span className="font-semibold text-destructive">You → Ram (₹20)</span>
+        <span className="text-muted-foreground">and</span>
+        <span className="font-semibold text-primary">Prem → You (₹20)</span>
       </div>
-      <div className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-white border border-emerald-100 shadow-2xs">
-        <span className="font-bold text-slate-800">Prem</span>
-        <ArrowRight className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-        <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px]">
+      <div className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-card border border-primary/25 shadow-2xs">
+        <span className="font-bold text-foreground">Prem</span>
+        <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
+        <span className="px-2 py-0.5 rounded-full bg-primary text-primary-foreground font-bold text-[10px]">
           ₹20
         </span>
-        <ArrowRight className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-        <span className="font-bold text-slate-800">Ram</span>
+        <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
+        <span className="font-bold text-foreground">Ram</span>
       </div>
-      <p className="text-[10px] text-slate-500 text-center">
-        Your balance becomes <span className="font-bold text-emerald-700">₹0.00</span> instantly.
+      <p className="text-[10px] text-muted-foreground text-center">
+        Your balance becomes <span className="font-bold text-primary">₹0.00</span> instantly.
       </p>
     </div>
   );
@@ -179,6 +179,10 @@ export function AutoSettleTour({
     }
 
     const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setTargetRect(null);
+      return;
+    }
     const pad = 6;
     setTargetRect({
       top: Math.max(4, rect.top - pad),
@@ -191,22 +195,47 @@ export function AutoSettleTour({
   useEffect(() => {
     if (!visible || suspended) return;
 
-    if (currentStep?.targetSelector) {
-      const el = document.querySelector(currentStep.targetSelector) as HTMLElement | null;
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    const el = currentStep?.targetSelector
+      ? (document.querySelector(currentStep.targetSelector) as HTMLElement | null)
+      : null;
+
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      const inView =
+        rect.top >= 16 &&
+        rect.left >= 16 &&
+        rect.bottom <= window.innerHeight - 16 &&
+        rect.right <= window.innerWidth - 16;
+      if (!inView) {
+        el.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
       }
     }
 
-    measureTarget();
-    const raf = window.setTimeout(measureTarget, 220);
+    let rafId = 0;
+    const sync = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(measureTarget);
+    };
 
-    window.addEventListener("resize", measureTarget);
-    window.addEventListener("scroll", measureTarget, true);
+    measureTarget();
+    const t1 = window.setTimeout(sync, 120);
+    const t2 = window.setTimeout(sync, 360);
+
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    if (resizeObserver) {
+      resizeObserver.observe(document.body);
+      if (el) resizeObserver.observe(el);
+    }
+
+    window.addEventListener("resize", sync);
+    window.addEventListener("scroll", sync, true);
     return () => {
-      window.clearTimeout(raf);
-      window.removeEventListener("resize", measureTarget);
-      window.removeEventListener("scroll", measureTarget, true);
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("scroll", sync, true);
     };
   }, [visible, suspended, currentStep, measureTarget]);
 
@@ -253,7 +282,7 @@ export function AutoSettleTour({
 
     cardStyle = {
       width: cardWidth,
-      top: Math.min(rawTop, vh - 220),
+      top: Math.min(Math.max(16, rawTop), vh - estimatedHeight - 16),
       left: clampedLeft,
     };
   }
@@ -280,13 +309,13 @@ export function AutoSettleTour({
           <div className="fixed inset-0" onClick={finishTour} />
           {/* Highlight ring + huge shadow creating clean bg-black/50 cutout */}
           <div
-            className="fixed rounded-2xl pointer-events-none transition-all duration-300 ease-out ring-2 ring-emerald-400 ring-offset-2 ring-offset-white/90"
+            className="fixed rounded-2xl pointer-events-none ring-2 ring-primary ring-offset-2 ring-offset-background"
             style={{
               top: targetRect.top,
               left: targetRect.left,
               width: targetRect.width,
               height: targetRect.height,
-              boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.52)",
+              boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.56)",
             }}
           />
         </>
@@ -300,12 +329,12 @@ export function AutoSettleTour({
       {/* Floating Tooltip Card */}
       <div
         style={cardStyle}
-        className="fixed z-[101] rounded-3xl bg-white border border-slate-100 shadow-2xl p-4 sm:p-5 space-y-3 animate-in fade-in zoom-in-95 duration-200"
+        className="fixed z-[101] rounded-3xl bg-card border border-border shadow-2xl p-4 sm:p-5 space-y-3 animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[10px] font-bold text-emerald-700 uppercase tracking-wider shrink-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-[10px] font-bold text-primary uppercase tracking-wider shrink-0">
               {currentStep.showExample ? (
                 <ArrowRightLeft className="w-3 h-3" />
               ) : (
@@ -318,17 +347,17 @@ export function AutoSettleTour({
             type="button"
             onClick={finishTour}
             aria-label="Close tour"
-            className="p-1 -m-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1 -m-1 rounded-full text-muted-foreground hover:text-muted-foreground hover:bg-secondary transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="space-y-1.5">
-          <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+          <h3 className="font-display font-bold text-sm sm:text-base text-foreground leading-snug">
             {currentStep.title}
           </h3>
-          <p className="text-xs text-slate-600 leading-relaxed">{currentStep.description}</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">{currentStep.description}</p>
         </div>
 
         {currentStep.showExample && <AutoSettleExampleCard />}
@@ -341,7 +370,7 @@ export function AutoSettleTour({
                 key={s.id}
                 className={cn(
                   "h-1.5 rounded-full transition-all duration-200",
-                  idx === stepIndex ? "w-5 bg-emerald-600" : "w-1.5 bg-slate-200",
+                  idx === stepIndex ? "w-5 bg-primary" : "w-1.5 bg-secondary",
                 )}
               />
             ))}
@@ -351,14 +380,14 @@ export function AutoSettleTour({
             <button
               type="button"
               onClick={finishTour}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
             >
               Skip
             </button>
             <button
               type="button"
               onClick={handleNext}
-              className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs active:scale-95 transition-all"
+              className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary text-primary-foreground text-xs font-bold shadow-xs active:scale-95 transition-all"
             >
               {isLastStep ? "Got it" : "Next"}
             </button>

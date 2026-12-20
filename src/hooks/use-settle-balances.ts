@@ -30,7 +30,7 @@ export function useSettleBalances(userId: string, preloadedGroups?: Group[]) {
       const cachedGroups = preloadedGroups ?? queryClient.getQueryData<Group[]>(["my-groups", userId]);
       const groups = cachedGroups !== undefined ? cachedGroups : await getMyGroups(userId);
       if (!groups || groups.length === 0) {
-        const emptyResult = { iOwe: [], owedToMe: [] };
+        const emptyResult = { iOwe: [], owedToMe: [], groupBalances: {} as Record<string, number> };
         setCachedData(`settle:${userId}`, emptyResult).catch(() => {});
         return emptyResult;
       }
@@ -83,7 +83,22 @@ export function useSettleBalances(userId: string, preloadedGroups?: Group[]) {
         }
       }
 
+      // Derive per-group net amounts from the same records used for the overall balance.
+      const groupBalances: Record<string, number> = {};
+      groups.forEach((group, index) => {
+        const groupExpenses = expenseArrays[index];
+        const expenseIds = new Set(groupExpenses.map(expense => expense.id));
+        const groupSplits: Record<string, ExpenseSplit[]> = {};
+        for (const split of splitsArrays[index]) {
+          if (expenseIds.has(split.expense_id)) (groupSplits[split.expense_id] ??= []).push(split);
+        }
+        const debts = computePairwiseDebts(groupExpenses, groupSplits, transferArrays[index]);
+        groupBalances[group.id] = debts.reduce((net, debt) =>
+          net + (debt.to === userId ? debt.amount : 0) - (debt.from === userId ? debt.amount : 0), 0);
+      });
+
       const result = {
+        groupBalances,
         iOwe: iOwe.map<Balance>((x) => {
           const g = groupInfoByCounterparty.get(x.counterpartyId);
           return {

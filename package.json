@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test:e2e": "node scripts/e2e-smoke.mjs",
-    "test:solo": "node scripts/e2e-alice-solo.mjs"
+    "test:solo": "node scripts/e2e-alice-solo.mjs",
+    "dev:demo": "vite dev --mode demo"
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.8",

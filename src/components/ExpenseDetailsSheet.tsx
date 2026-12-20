@@ -106,20 +106,20 @@ export function ExpenseDetailsSheet({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="bg-white px-0 rounded-t-3xl border-t border-slate-100 max-h-[85vh]">
-        <div className="px-5 pt-5 pb-4 flex items-start justify-between border-b border-slate-100/60 sticky top-0 bg-white z-10">
+      <DrawerContent className="bg-card px-0 rounded-t-3xl border-t border-border max-h-[85vh]">
+        <div className="px-5 pt-5 pb-4 flex items-start justify-between border-b border-border sticky top-0 bg-card z-10">
           <div className="flex items-center gap-3">
             <CategoryIcon description={cleanDescription} size="md" />
             <div className="flex flex-col items-start gap-0.5">
-              <DrawerTitle className="font-display text-lg font-bold text-slate-900 text-left">
+              <DrawerTitle className="font-display text-lg font-bold text-foreground text-left">
                 {cleanDescription}
               </DrawerTitle>
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                 {formattedDate}
               </span>
             </div>
           </div>
-          <DrawerClose className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors shrink-0 shadow-sm active:scale-95">
+          <DrawerClose className="w-9 h-9 flex items-center justify-center rounded-full bg-secondary text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors shrink-0 shadow-sm active:scale-95">
             <X className="w-4 h-4 stroke-[2.5]" />
           </DrawerClose>
         </div>
@@ -127,73 +127,73 @@ export function ExpenseDetailsSheet({
         <div className="px-5 py-6 space-y-6 overflow-y-auto scrollbar-hide pb-10">
           {/* Amount */}
           <div className="flex flex-col items-start justify-center pb-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
               Total Amount
             </span>
             <span className={cn(
               "font-display text-4xl font-bold tracking-tight",
-              userPaid ? "text-emerald-600" : "text-slate-900"
+              userPaid ? "text-primary" : "text-foreground"
             )}>
               ₹{Number(expense.amount).toFixed(2)}
             </span>
           </div>
 
-          <div className="h-px w-full bg-slate-100" />
+          <div className="h-px w-full bg-secondary" />
 
           {/* Core Details (Minimal Grid) */}
           <div className="space-y-4">
             {/* Paid By */}
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-500">Paid by</span>
+              <span className="text-sm font-medium text-muted-foreground">Paid by</span>
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[9px] flex items-center justify-center shadow-xs">
+                <div className="w-6 h-6 rounded-full bg-primary/10 text-primary font-bold text-[9px] flex items-center justify-center shadow-xs">
                   {getInitials(paidByName)}
                 </div>
-                <span className="text-sm font-bold text-slate-900">{paidByName}</span>
+                <span className="text-sm font-bold text-foreground">{paidByName}</span>
               </div>
             </div>
             
-            <div className="h-px w-full bg-slate-50" />
+            <div className="h-px w-full bg-secondary" />
 
             {/* Your Share */}
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-500">Your share</span>
-              <span className="text-sm font-bold text-emerald-600">
+              <span className="text-sm font-medium text-muted-foreground">Your share</span>
+              <span className="text-sm font-bold text-primary">
                 ₹{yourShare.toFixed(2)}
               </span>
             </div>
 
-            <div className="h-px w-full bg-slate-50" />
+            <div className="h-px w-full bg-secondary" />
 
             {/* Category */}
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-500">Category</span>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-100">
-                <CategoryIconComp className="w-3.5 h-3.5 text-slate-600" />
-                <span className="text-xs font-semibold text-slate-700">{categoryInfo.label}</span>
+              <span className="text-sm font-medium text-muted-foreground">Category</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary border border-border">
+                <CategoryIconComp className="w-3.5 h-3.5 text-muted-foreground" />
+                <span className="text-xs font-semibold text-foreground">{categoryInfo.label}</span>
               </div>
             </div>
 
-            <div className="h-px w-full bg-slate-50" />
+            <div className="h-px w-full bg-secondary" />
 
             {/* Group */}
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-500">Group</span>
+              <span className="text-sm font-medium text-muted-foreground">Group</span>
               <div className="flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 text-slate-400" />
-                <span className="text-sm font-semibold text-slate-700">{groupName}</span>
+                <Building2 className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">{groupName}</span>
               </div>
             </div>
           </div>
 
-          <div className="h-px w-full bg-slate-100" />
+          <div className="h-px w-full bg-secondary" />
 
           {/* Split Breakdown */}
           <div className="space-y-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest block">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest block">
               Split Details
             </span>
-            <div className="space-y-2.5 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
+            <div className="space-y-2.5 bg-secondary p-4 rounded-2xl border border-border">
               {splits.map((s) => {
                 const isMe = s.user_id === currentUserId;
                 const p = profileMap.get(s.user_id);
@@ -205,17 +205,17 @@ export function ExpenseDetailsSheet({
                 return (
                   <div key={s.user_id} className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 font-bold text-[8px] flex items-center justify-center shrink-0">
+                      <div className="w-5 h-5 rounded-full bg-secondary text-muted-foreground font-bold text-[8px] flex items-center justify-center shrink-0">
                         {getInitials(name)}
                       </div>
                       <span className={cn(
                         "text-sm",
-                        isMe ? "font-bold text-slate-900" : "font-medium text-slate-600"
+                        isMe ? "font-bold text-foreground" : "font-medium text-muted-foreground"
                       )}>
                         {name}
                       </span>
                     </div>
-                    <span className="text-sm font-bold text-slate-700">
+                    <span className="text-sm font-bold text-foreground">
                       ₹{Number(s.amount_owed).toFixed(2)}
                     </span>
                   </div>

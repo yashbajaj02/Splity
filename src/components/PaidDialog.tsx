@@ -202,6 +202,7 @@ export function PaidDialog({
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ["settle", payerId] });
+    queryClient.invalidateQueries({ queryKey: ["my-expenses", payerId] });
     queryClient.invalidateQueries({ queryKey: ["notifications"] });
   }
 
@@ -381,7 +382,7 @@ export function PaidDialog({
                 />
               </div>
               {parseFloat(paidAmount) < amount - 0.009 && (
-                <p className="text-xs text-amber-500">
+                <p className="text-xs text-warning">
                   Partial payment — remaining balance will stay.
                 </p>
               )}
@@ -454,7 +455,7 @@ export function PaidDialog({
                                 Your Share: ₹{e.yourShare.toFixed(2)}
                               </p>
                               <p
-                                className={`text-xs font-medium ${isPaidByMe ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}
+                                className={`text-xs font-medium ${isPaidByMe ? "text-primary dark:text-primary" : "text-destructive"}`}
                               >
                                 Pending: ₹{e.remainingAmount.toFixed(2)}
                               </p>
