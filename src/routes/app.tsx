@@ -274,7 +274,7 @@ function WorkspaceHeader({
         className="flex shrink-0 items-center gap-2 font-display text-lg font-semibold lg:hidden"
       >
         <AppLogo className="h-9 w-9" />
-        <span className="hidden sm:inline">SplityPay</span>
+        <span className="hidden sm:inline">Splity</span>
       </Link>
       <div className="hidden min-w-0 flex-1 lg:flex">
         {dashboard ? (
@@ -363,11 +363,11 @@ function DesktopSidebar({
   const activeTo = NAV_ITEMS.find((item) => isNavActive(pathname, item.to))?.to ?? "/app";
   return (
     <aside className="workspace-sidebar">
-      <Link to="/app" aria-label="SplityPay home" className="workspace-brand">
+      <Link to="/app" aria-label="Splity home" className="workspace-brand">
         <AppLogo className="h-10 w-10 shrink-0" />
         <span className="hidden min-w-0 lg:block">
-          <span className="block font-display text-lg font-semibold">SplityPay</span>
-          <span className="block text-xs text-muted-foreground">Shared expenses</span>
+          <span className="block font-display text-lg font-semibold">Splity</span>
+          <span className="block text-xs text-muted-foreground">Split · Settle</span>
         </span>
       </Link>
 

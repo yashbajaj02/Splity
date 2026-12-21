@@ -97,7 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1.0, viewport-fit=cover" },
-      { title: "Splity — Smart Expense Sharing" },
+      { title: "Splity — Split expenses. Stay friends." },
       {
         name: "description",
         content: "Split expenses with friends, roommates and groups.",
@@ -109,7 +109,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "Splity" },
-      { property: "og:title", content: "Splity — Smart Expense Sharing" },
+      { property: "og:title", content: "Splity — Split expenses. Stay friends." },
       {
         property: "og:description",
         content: "Split expenses with friends, roommates and groups.",
@@ -117,12 +117,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/icon-512.png" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "Splity" },
+      { name: "twitter:title", content: "Splity — Split expenses. Stay friends." },
       { name: "twitter:image", content: "/icon-512.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.json" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },

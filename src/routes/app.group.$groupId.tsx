@@ -575,7 +575,7 @@ function GroupDetail() {
                 disabled={isUploadingAvatar}
                 onClick={() => setAvatarMenuOpen(true)}
                 aria-label="Choose group photo"
-                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
+                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background before:absolute before:-inset-2 before:content-['']"
               >
                 <Camera size={13} />
               </button>
@@ -594,7 +594,7 @@ function GroupDetail() {
                   setNewGroupName(group.name);
                   setEditNameOpen(true);
                 }}
-                className="p-1 rounded-full hover:bg-secondary text-muted-foreground hover:text-primary transition-colors shrink-0 active:scale-95"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-secondary text-muted-foreground hover:text-primary transition-colors shrink-0 active:scale-95"
                 title="Edit group name"
                 aria-label="Edit group name"
               >
@@ -1263,7 +1263,7 @@ function GroupBalanceCard({
             event.stopPropagation();
             setShowBreakdown(!showBreakdown);
           }}
-          className="rounded-xl bg-secondary p-2 text-muted-foreground"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-colors hover:bg-[var(--surface-hover)] hover:text-foreground"
           aria-label="Toggle balance breakdown"
           aria-pressed={showBreakdown}
         >

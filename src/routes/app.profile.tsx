@@ -452,7 +452,7 @@ function ProfilePage() {
             type="button"
             disabled={isUploadingAvatar}
             onClick={() => setAvatarMenuOpen(true)}
-            className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-background"
+            className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-background before:absolute before:-inset-2 before:content-['']"
             aria-label="Choose profile photo"
           >
             <Camera size={15} />

@@ -13,7 +13,6 @@ const PRECACHE_ROUTES = [
   "/auth",
   "/",
   "/manifest.json",
-  "/favicon.ico",
   "/favicon.png",
   "/icon-192.png",
   "/icon-512.png",
@@ -72,10 +71,11 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // 1. Bypass local development server / Vite HMR
+  // 1. Bypass local development server / Vite HMR and live server API routes
   if (
     url.hostname === "localhost" ||
     url.hostname === "127.0.0.1" ||
+    url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/@") ||
     url.pathname.startsWith("/src/") ||
     url.pathname.startsWith("/node_modules/")
